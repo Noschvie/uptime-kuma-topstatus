@@ -637,25 +637,7 @@ If you encounter problems, please open an issue in the GitHub repository.
 
 ## 🔄 Changelog
 
-### Version 2.1.0 (January 2026)
-- ✨ Thread-safe state management with RLock
-- ✨ Exponential backoff for MQTT reconnects
-- ✨ Graceful shutdown with proper LWT handling
-- 🐛 Fix: WebSocket support (removed Waitress, uses Werkzeug)
-- 🐛 Fix: Race conditions in shared state
-- 📝 Comprehensive documentation and code comments
-- 🔧 Auto-generation of FLASK_SECRET_KEY
-
-### Version 2.0 (January 2026)
-- ✨ Web GUI with real-time updates
-- ✨ REST API Endpoints
-- ✨ WebSocket Integration
-- 📊 Modern dashboard design
-
-### Version 1.0
-- ✨ Initial Release
-- ✨ MQTT Publishing
-- ✨ Uptime Kuma Integration
+See [CHANGELOG.md](CHANGELOG.md) for notable changes.
 
 ---
 
