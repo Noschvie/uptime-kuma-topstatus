@@ -615,10 +615,6 @@ networks:
     driver: bridge
 ```
 
-## 📄 License
-
-MIT License - see the LICENSE file
-
 ## 🤝 Contributing
 
 Pull requests are welcome! For larger changes, please open an issue first.
@@ -641,8 +637,6 @@ See [CHANGELOG.md](CHANGELOG.md) for notable changes.
 
 ---
 
-**Version**: 2.1.0<br>
-**Author**: Norbert Schemmer<br>
-**Last updated**: January 2026<br>
-**Python Version**: 3.11+<br>
-**License**: MIT
+## License
+
+[GNU Affero General Public License v3.0 or later](LICENSE) (`AGPL-3.0-or-later`).
