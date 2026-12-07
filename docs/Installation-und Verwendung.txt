@@ -1,0 +1,21 @@
+# ============================================================================
+# INSTALLATION & VERWENDUNG
+# ============================================================================
+# 1. Kopieren Sie diese Datei:
+#    cp .env.example .env
+#
+# 2. Passen Sie die Werte in .env an
+#
+# 3. Starten Sie die Anwendung:
+#    docker compose up -d
+#
+# 4. Öffnen Sie im Browser:
+#    http://localhost:5000
+#
+# ============================================================================
+# MQTT LAST WILL TESTAMENT (LWT)
+# ============================================================================
+# Das System sendet automatisch:
+#   Topic: neunzehn/UptimeKumaTopstatus/status
+#   Payload: "online" (bei Verbindung) oder "offline" (bei Disconnect)
+#   QoS: 1, Retained: true

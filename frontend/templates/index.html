@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uptime Kuma Topstatus Dashboard</title>
+
+    <!-- Favicons - Real files from static/ folder -->
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+
+    <!-- External libraries (served locally) -->
+    <script src="/static/js/socket.io.min.js"></script>
+    <script src="/static/js/tailwind.min.js"></script>
+
+    <style>
+        @keyframes pulse-ring {
+            0% { transform: scale(0.33); }
+            80%, 100% { opacity: 0; }
+        }
+        .pulse-ring {
+            animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Gradient backgrounds */
+        .gradient-success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+        .gradient-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+        .gradient-warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+        .gradient-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        }
+
+        /* Tab Navigation Styles */
+        .tab-navigation {
+            display: flex;
+            gap: 0;
+            margin-bottom: 1.5rem;
+            background: white;
+            border-radius: 12px;
+            padding: 6px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .tab-button {
+            flex: 1;
+            padding: 12px 24px;
+            border: none;
+            background: transparent;
+            color: #6b7280;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+        }
+
+        .tab-button:hover {
+            background: #f3f4f6;
+            color: #374151;
+        }
+
+        .tab-button.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .page-content {
+            display: none;
+        }
+
+        .page-content.active {
+            display: block;
+        }
+
+        /* Kompakteres Design für Tablets/iPad */
+        @media (max-width: 1280px) {
+            .container {
+                max-width: 100% !important;
+            }
+        }
+
+        /* iPad 7th generation specific (10.2" - 810x1080 in Portrait, 1080x810 in Landscape) */
+        @media only screen
+        and (min-device-width: 810px)
+        and (max-device-width: 1080px)
+        and (-webkit-min-device-pixel-ratio: 2) {
+
+            /* Better touch targets */
+            .flex.items-center.gap-1.sm\:gap-2 {
+                min-height: 44px;
+            }
+
+            .tab-button {
+                padding: 14px 24px;
+                font-size: 1.1rem;
+            }
+        }
+
+        /* iPad Portrait Optimierung */
+        @media only screen
+        and (min-device-width: 810px)
+        and (max-device-width: 1080px)
+        and (orientation: portrait) {
+
+            .dashboard-container {
+                padding-left: 1.5rem;
+                padding-right: 1.5rem;
+            }
+        }
+
+        /* iPad Querformat Optimierung */
+        @media (max-width: 1024px) and (orientation: landscape) {
+            body {
+                font-size: 14px;
+            }
+            h1 {
+                font-size: 1.5rem !important;
+            }
+            h2 {
+                font-size: 1.25rem !important;
+            }
+            .status-card-number {
+                font-size: 2rem !important;
+            }
+            .overview-number {
+                font-size: 2.5rem !important;
+            }
+        }
+
+        /* Tasmota Monitor Styles */
+        .tasmota-page {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+
+        .tasmota-header {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .controls {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .devices-container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            overflow-x: auto;
+        }
+
+        .tasmota-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .tasmota-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .tasmota-table th:first-child {
+            border-top-left-radius: 10px;
+        }
+
+        .tasmota-table th:last-child {
+            border-top-right-radius: 10px;
+        }
+
+        .tasmota-table td {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .tasmota-table tr:hover {
+            background: #f9f9f9;
+        }
+
+        .tasmota-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .tasmota-table a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+
+        .tasmota-table a:hover {
+            color: #764ba2;
+            text-decoration: underline;
+        }
+
+        .uptime-highlight {
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 1.2em;
+        }
+
+        .no-devices {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .no-devices svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border-left: 4px solid #c62828;
+        }
+
+        .refresh-indicator {
+            display: inline-block;
+            animation: rotate 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+
+<body class="bg-linear-to-br from-blue-50 to-indigo-100 min-h-screen">
+
+<div class="dashboard-container mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-8">
+
+    <!-- Tab Navigation -->
+    <div class="tab-navigation fade-in">
+        <button class="tab-button active" onclick="switchTab('uptime-kuma')">
+            📊 Uptime Kuma
+        </button>
+        <button class="tab-button" onclick="switchTab('tasmota')">
+            🔌 Tasmota Monitor
+        </button>
+    </div>
+
+    <!-- Uptime Kuma Page -->
+    <div id="uptime-kuma-page" class="page-content active">
+        <!-- Header -->
+        <div class="bg-white rounded-xl shadow-xl p-3 sm:p-6 mb-4 sm:mb-8 fade-in">
+            <div class="flex items-center justify-between flex-wrap gap-2 sm:gap-4">
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <svg class="w-8 h-8 sm:w-10 sm:h-10 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    <div>
+                        <h1 class="text-xl sm:text-3xl font-bold text-gray-900">Uptime Kuma Topstatus</h1>
+                        <p class="text-xs sm:text-base text-gray-600">Real-time Monitoring Dashboard</p>
+                    </div>
+                </div>
+
+                <!-- Status Badges -->
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <!-- WebSocket Status -->
+                    <div id="ws-status" class="flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-gray-100">
+                        <div class="relative">
+                            <div class="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-gray-400"></div>
+                            <div class="absolute top-0 left-0 w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-gray-400 opacity-75 pulse-ring"></div>
+                        </div>
+                        <span class="text-xs sm:text-sm font-medium text-gray-600">Connecting...</span>
+                    </div>
+
+                    <!-- MQTT Status -->
+                    <div id="mqtt-status" class="flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-gray-100">
+                        <div class="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-gray-400"></div>
+                        <span class="text-xs sm:text-sm font-medium text-gray-600">MQTT offline</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Last Update -->
+            <div class="mt-2 sm:mt-4 pt-2 sm:pt-4 border-t border-gray-200">
+                <p class="text-xs sm:text-sm text-gray-500">
+                    <span id="last-update">Waiting for data...</span> •
+                    <span>Metrics Time: <span id="metrics-time">--:--:--</span></span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Overview Card -->
+        <div class="bg-white rounded-xl shadow-xl p-3 sm:p-6 mb-4 sm:mb-8 fade-in">
+            <h2 class="text-lg sm:text-2xl font-bold text-gray-900 mb-2 sm:mb-4">Overview</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                <div>
+                    <p class="text-gray-600 text-xs sm:text-sm font-medium mb-2">Total Services</p>
+                    <p class="text-3xl sm:text-5xl font-bold text-indigo-600 overview-number" id="total-services">0</p>
+                </div>
+                <div>
+                    <p class="text-gray-600 text-xs sm:text-sm font-medium mb-2">Uptime</p>
+                    <p class="text-3xl sm:text-5xl font-bold text-green-600 overview-number" id="uptime-percent">0%</p>
+                </div>
+                <div>
+                    <p class="text-gray-600 text-xs sm:text-sm font-medium mb-2">Health Status</p>
+                    <div class="mt-3">
+                        <div class="h-4 sm:h-6 bg-gray-200 rounded-full overflow-hidden">
+                            <div id="uptime-bar" class="h-full bg-linear-to-r from-green-500 to-green-400 transition-all duration-500" style="width: 0"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Cards Grid -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-4 sm:mb-8">
+            <!-- UP Card -->
+            <div class="bg-white rounded-xl shadow-xl overflow-hidden fade-in transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+                <div class="gradient-success p-4 sm:p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white text-xs sm:text-sm font-medium opacity-90">Services UP</p>
+                            <p class="text-2xl sm:text-5xl font-bold text-white mt-2 status-card-number" id="services-up">0</p>
+                        </div>
+                        <svg class="w-10 h-10 sm:w-16 sm:h-16 text-white opacity-80" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="bg-white px-4 sm:px-6 py-3 sm:py-4">
+                    <div class="flex items-center justify-between text-xs sm:text-sm">
+                        <span class="text-gray-600">Percentage</span>
+                        <span id="up-percent-card" class="font-bold text-green-600">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DOWN Card -->
+            <div class="bg-white rounded-xl shadow-xl overflow-hidden fade-in transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+                <div class="gradient-danger p-4 sm:p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white text-xs sm:text-sm font-medium opacity-90">Services DOWN</p>
+                            <p class="text-2xl sm:text-5xl font-bold text-white mt-2 status-card-number" id="services-down">0</p>
+                        </div>
+                        <svg class="w-10 h-10 sm:w-16 sm:h-16 text-white opacity-80" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="bg-white px-4 sm:px-6 py-3 sm:py-4">
+                    <div class="flex items-center justify-between text-xs sm:text-sm">
+                        <span class="text-gray-600">Percentage</span>
+                        <span id="down-percent-card" class="font-bold text-red-600">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MAINTENANCE Card -->
+            <div class="bg-white rounded-xl shadow-xl overflow-hidden fade-in transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+                <div class="gradient-warning p-4 sm:p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white text-xs sm:text-sm font-medium opacity-90">Maintenance</p>
+                            <p class="text-2xl sm:text-5xl font-bold text-white mt-2 status-card-number" id="services-maintenance">0</p>
+                        </div>
+                        <svg class="w-10 h-10 sm:w-16 sm:h-16 text-white opacity-80" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="bg-white px-4 sm:px-6 py-3 sm:py-4">
+                    <div class="flex items-center justify-between text-xs sm:text-sm">
+                        <span class="text-gray-600">Percentage</span>
+                        <span id="maintenance-percent-card" class="font-bold text-orange-600">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PENDING Card -->
+            <div class="bg-white rounded-xl shadow-xl overflow-hidden fade-in transition-all duration-300 hover:scale-105 hover:shadow-2xl">
+                <div class="gradient-primary p-4 sm:p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-white text-xs sm:text-sm font-medium opacity-90">Pending</p>
+                            <p class="text-2xl sm:text-5xl font-bold text-white mt-2 status-card-number" id="services-pending">0</p>
+                        </div>
+                        <svg class="w-10 h-10 sm:w-16 sm:h-16 text-white opacity-80" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"></path>
+                        </svg>
+                    </div>
+                </div>
+                <div class="bg-white px-4 sm:px-6 py-3 sm:py-4">
+                    <div class="flex items-center justify-between text-xs sm:text-sm">
+                        <span class="text-gray-600">Percentage</span>
+                        <span id="pending-percent-card" class="font-bold text-blue-600">0%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="mt-4 sm:mt-8 text-center text-gray-500 text-xs sm:text-sm">
+            <p>Uptime Kuma Topstatus Dashboard v26.1.27 &copy; 2026</p>
+        </div>
+    </div>
+
+    <!-- Tasmota Monitor Page -->
+    <div id="tasmota-page" class="page-content tasmota-page">
+        <div class="tasmota-header fade-in">
+            <div class="flex items-center justify-between flex-wrap gap-2 sm:gap-4">
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <svg class="w-8 h-8 sm:w-10 sm:h-10 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                    <div>
+                        <h1 class="text-xl sm:text-3xl font-bold text-gray-900">Tasmota Device Monitor</h1>
+                        <p class="text-xs sm:text-base text-gray-600">Real-time Device Monitoring</p>
+                    </div>
+                </div>
+
+                <!-- Status Badges -->
+                <div class="flex items-center gap-2 sm:gap-4">
+                    <!-- Connection Status -->
+                    <div id="tasmota-connectionStatus" class="flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-gray-100">
+                        <div class="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-gray-400"></div>
+                        <span id="tasmota-connectionText" class="text-xs sm:text-sm font-medium text-gray-600">Connecting...</span>
+                    </div>
+
+                    <!-- Device Count -->
+                    <div class="flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-gray-100">
+                        <span class="text-xs sm:text-sm font-medium text-gray-600">Devices: <span id="tasmota-deviceCount" class="font-bold">-</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Last Update -->
+            <div class="mt-2 sm:mt-4 pt-2 sm:pt-4 border-t border-gray-200">
+                <p class="text-xs sm:text-sm text-gray-500">
+                    <span id="tasmota-lastUpdate">Waiting for data...</span>
+                    <span class="refresh-indicator" id="tasmota-refreshIndicator" style="display:none;"> • ⟳</span>
+                </p>
+            </div>
+        </div>
+
+        <div id="tasmota-errorContainer"></div>
+
+        <div class="devices-container fade-in">
+            <div id="tasmota-loadingIndicator" class="loading">
+                <div class="refresh-indicator" style="font-size: 2em;">⟳</div>
+                <p>Loading Devices...</p>
+            </div>
+            <div id="tasmota-tableContainer" style="display:none;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* global io */  // Declare Socket.IO as a global variable (fixes IntelliJ warning)
+
+    // ========== Tab Navigation ==========
+    function switchTab(tabName) {
+        // Hide all page content
+        document.querySelectorAll('.page-content').forEach(page => page.classList.remove('active'));
+
+        // Deactivate all tab buttons
+        document.querySelectorAll('.tab-button').forEach(button => button.classList.remove('active'));
+
+        // Show the selected page
+        document.getElementById(`${tabName}-page`).classList.add('active');
+
+        // Activate the clicked button (use currentTarget for reliability)
+        // noinspection JSDeprecatedSymbols,JSUnresolvedVariable
+        event.target.classList.add('active');
+
+        // Initialize Tasmota on first switch
+        if (tabName === 'tasmota' && !window.tasmotaInitialized) {
+            initTasmota();
+            window.tasmotaInitialized = true;
+        }
+    }
+
+    // Connect to WebSocket with error handling
+    const socket = io({
+        reconnection: true,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
+        reconnectionAttempts: 5
+    });
+
+    // Status update functions
+    function updateWebSocketStatus(connected) {
+        const wsStatus = document.getElementById('ws-status');
+        if (!wsStatus) {
+            console.error('WebSocket status element not found');
+            return;
+        }
+
+        if (connected) {
+            wsStatus.innerHTML = `
+                    <div class="relative">
+                        <div class="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-green-600"></div>
+                        <div class="absolute top-0 left-0 w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-green-600 opacity-75 pulse-ring"></div>
+                    </div>
+                    <span class="text-xs sm:text-sm font-medium text-green-700">Connected</span>
+                `;
+            wsStatus.className = 'flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-green-100';
+        } else {
+            wsStatus.innerHTML = `
+                    <div class="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-red-600"></div>
+                    <span class="text-xs sm:text-sm font-medium text-red-700">Disconnected</span>
+                `;
+            wsStatus.className = 'flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-red-100';
+        }
+    }
+
+    function updateMQTTStatus(status) {
+        const mqttStatus = document.getElementById('mqtt-status');
+        if (!mqttStatus) {
+            console.error('MQTT status element not found');
+            return;
+        }
+
+        if (status === 'connected') {
+            mqttStatus.innerHTML = `
+                    <div class="relative">
+                        <div class="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-blue-600"></div>
+                        <div class="absolute top-0 left-0 w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-blue-600 opacity-75 pulse-ring"></div>
+                    </div>
+                    <span class="text-xs sm:text-sm font-medium text-blue-700">MQTT online</span>
+                `;
+            mqttStatus.className = 'flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-blue-100';
+        } else {
+            mqttStatus.innerHTML = `
+                    <div class="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-gray-400"></div>
+                    <span class="text-xs sm:text-sm font-medium text-gray-600">MQTT offline</span>
+                `;
+            mqttStatus.className = 'flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-gray-100';
+        }
+    }
+
+    function updateMetrics(metrics) {
+        if (!metrics) {
+            console.error('No metrics data received');
+            return;
+        }
+
+        // Defensive checks for required properties
+        const up = metrics.UP || 0;
+        const down = metrics.DOWN || 0;
+        const maintenance = metrics.MAINTENANCE || 0;
+        const pending = metrics.PENDING || 0;
+        const total = up + down + maintenance + pending;
+        const upPercentage = total > 0 ? ((up / total) * 100).toFixed(1) : 0;
+
+        // Helper function to safely update element
+        const updateElement = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+            else console.warn(`Element with ID "${id}" not found`);
+        };
+
+        // Helper function to safely set style
+        const setWidth = (id, width) => {
+            const el = document.getElementById(id);
+            if (el) el.style.width = `${width}%`;
+            else console.warn(`Element with ID "${id}" not found for width update`);
+        };
+
+        updateElement('total-services', total);
+        updateElement('uptime-percent', `${upPercentage}%`);
+        setWidth('uptime-bar', upPercentage);
+        updateElement('metrics-time', metrics.Timestamp || '--:--:--');
+
+        updateElement('services-up', up);
+        updateElement('services-down', down);
+        updateElement('services-maintenance', maintenance);
+        updateElement('services-pending', pending);
+
+        const statuses = [
+            { name: 'up', value: up },
+            { name: 'down', value: down },
+            { name: 'maintenance', value: maintenance },
+            { name: 'pending', value: pending }
+        ];
+
+        statuses.forEach(status => {
+            const percentage = total > 0 ? ((status.value / total) * 100).toFixed(1) : 0;
+            updateElement(`${status.name}-count`, status.value);
+            updateElement(`${status.name}-percent`, percentage);
+            setWidth(`${status.name}-bar`, percentage);
+            updateElement(`${status.name}-percent-card`, `${percentage}%`);
+        });
+
+        // Update last update time
+        updateElement('last-update', `Last Update: ${new Date().toLocaleString('de-DE')}`);
+    }
+
+    // WebSocket event handlers
+    socket.on('connect', () => {
+        console.log('✅ WebSocket connected');
+        updateWebSocketStatus(true);
+    });
+
+    socket.on('disconnect', () => {
+        console.log('❌ WebSocket disconnected');
+        updateWebSocketStatus(false);
+    });
+
+    socket.on('connect_error', error => console.error('❌ WebSocket connection error:', error));
+
+    socket.on('metrics_update', metrics => {
+        console.log('📊 Metrics update:', metrics);
+        updateMetrics(metrics);
+    });
+
+    socket.on('mqtt_status', data => {
+        console.log('📡 MQTT status:', data.status);
+        updateMQTTStatus(data.status);
+    });
+
+    // Load initial metrics
+    window.addEventListener('load', () => {
+        console.log('📥 Loading initial metrics...');
+        fetch('/api/metrics')
+            .then(res => {
+                if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+                return res.json();
+            })
+            .then(data => {
+                console.log('📊 Initial metrics loaded:', data);
+                const metrics = data.metrics || {
+                    UP: 0,
+                    DOWN: 0,
+                    MAINTENANCE: 0,
+                    PENDING: 0,
+                    Timestamp: new Date().toLocaleTimeString('de-DE')
+                };
+                updateMetrics(metrics);
+            })
+            .catch(error => {
+                console.error('❌ Failed to load metrics:', error);
+                // Still show UI, just with zeros
+                updateMetrics({
+                    UP: 0,
+                    DOWN: 0,
+                    MAINTENANCE: 0,
+                    PENDING: 0,
+                    Timestamp: '00:00:00'
+                });
+            });
+    });
+
+    // ========== Tasmota Monitor Code ==========
+    const API_BASE = '/api/tasmota';
+    const REFRESH_INTERVAL = 10000;
+
+    let refreshTimer = null;
+
+    function initTasmota() {
+        loadDevices();
+        startAutoRefresh();
+    }
+
+    async function loadDevices() {
+        const refreshIndicator = document.getElementById('tasmota-refreshIndicator');
+        refreshIndicator.style.display = 'inline-block';
+
+        try {
+            const [devicesResponse, statusResponse] = await Promise.all([
+                fetch(`${API_BASE}/devices`),
+                fetch(`${API_BASE}/status`)
+            ]);
+
+            const devicesData = await devicesResponse.json();
+            const statusData = await statusResponse.json();
+
+            if (devicesData.success) {
+                renderDevices(devicesData.devices);
+                updateStatus(statusData);
+                updateLastUpdateTime();
+                clearError();
+            }
+        } catch (error) {
+            showError(`Error loading devices: ${error.message}`);
+            updateConnectionStatus(false);
+        } finally {
+            refreshIndicator.style.display = 'none';
+        }
+    }
+
+    function renderDevices(devices) {
+        const tableContainer = document.getElementById('tasmota-tableContainer');
+        const loadingIndicator = document.getElementById('tasmota-loadingIndicator');
+
+        if (!devices || devices.length === 0) {
+            tableContainer.innerHTML = `
+          <div class="no-devices">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+            </svg>
+            <h3>No Devices Found</h3>
+            <p>Waiting for Tasmota devices in the network...</p>
+          </div>
+        `;
+        } else {
+            let html = '<table class="tasmota-table"><thead><tr>';
+
+            html += '<th>Device name</th>';
+            html += '<th>Version</th>';
+            html += '<th>Hostname</th>';
+            html += '<th>IP address</th>';
+            html += '<th style="text-align:right;">Uptime</th>';
+            html += '</tr></thead><tbody>';
+
+            devices.forEach(device => {
+                html += '<tr>';
+
+                html += `<td>${escapeHtml(device.devicename || '-')}</td>`;
+                html += `<td>${escapeHtml(device.version || '-')}</td>`;
+                html += `<td>${escapeHtml(device.hostname || '-')}</td>`;
+                html += `<td><a href="http://${device.ipaddress}" target="_blank">${escapeHtml(device.ipaddress)}</a></td>`;
+
+                const style = device.highlightColor ? `color:${device.highlightColor}` : '';
+                html += `<td style="text-align:right;"><span class="uptime-highlight" style="${style}">${escapeHtml(device.uptime)}</span></td>`;
+
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            tableContainer.innerHTML = html;
+        }
+
+        loadingIndicator.style.display = 'none';
+        tableContainer.style.display = 'block';
+    }
+
+    function updateStatus(statusData) {
+        if (statusData.success) {
+            updateConnectionStatus(statusData.connected);
+            document.getElementById('tasmota-deviceCount').textContent = statusData.deviceCount;
+        }
+    }
+
+    function updateConnectionStatus(connected) {
+        const statusBadge = document.getElementById('tasmota-connectionStatus');
+        const text = document.getElementById('tasmota-connectionText');
+
+        if (connected) {
+            statusBadge.innerHTML = `
+                <div class="relative">
+                    <div class="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-green-600"></div>
+                    <div class="absolute top-0 left-0 w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-green-600 opacity-75 pulse-ring"></div>
+                </div>
+                <span id="tasmota-connectionText" class="text-xs sm:text-sm font-medium text-green-700">Connected</span>
+            `;
+            statusBadge.className = 'flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-green-100';
+        } else {
+            statusBadge.innerHTML = `
+                <div class="w-2 h-2 sm:w-3 sm:h-3 rounded-full bg-red-600"></div>
+                <span id="tasmota-connectionText" class="text-xs sm:text-sm font-medium text-red-700">Disconnected</span>
+            `;
+            statusBadge.className = 'flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 rounded-full bg-red-100';
+        }
+    }
+
+    function updateLastUpdateTime() {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('de-DE');
+        document.getElementById('tasmota-lastUpdate').textContent = `Last Update: ${timeStr}`;
+    }
+
+    function startAutoRefresh() {
+        if (refreshTimer) clearInterval(refreshTimer);
+        refreshTimer = setInterval(loadDevices, REFRESH_INTERVAL);
+    }
+
+    function showError(message) {
+        const errorContainer = document.getElementById('tasmota-errorContainer');
+        errorContainer.innerHTML = `<div class="error">⚠️ ${escapeHtml(message)}</div>`;
+    }
+
+    function clearError() {
+        document.getElementById('tasmota-errorContainer').innerHTML = '';
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    window.addEventListener('beforeunload', () => {
+        if (refreshTimer) clearInterval(refreshTimer);
+    });
+</script>
+</body>
+</html>

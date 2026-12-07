@@ -1,0 +1,557 @@
+/* ============================================================
+   App.css - All necessary styles for Tailwind fallback
+   ============================================================ */
+
+/* Tailwind Classes that need to work */
+.bg-white { background: white; }
+.rounded-xl { border-radius: 0.75rem; }
+.shadow-xl { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+.overflow-hidden { overflow: hidden; }
+
+.p-3 { padding: 0.75rem; }
+.p-4 { padding: 1rem; }
+.p-6 { padding: 1.5rem; }
+.py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+.px-4 { padding-left: 1rem; padding-right: 1rem; }
+.px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+.px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+
+.mb-4 { margin-bottom: 1rem; }
+.mb-8 { margin-bottom: 2rem; }
+.mt-2 { margin-top: 0.5rem; }
+.mt-3 { margin-top: 0.75rem; }
+.pt-2 { padding-top: 0.5rem; }
+.pt-4 { padding-top: 1rem; }
+
+.gap-1 { gap: 0.25rem; }
+.gap-2 { gap: 0.5rem; }
+.gap-3 { gap: 0.75rem; }
+.gap-4 { gap: 1rem; }
+.gap-6 { gap: 1.5rem; }
+
+/* Small Breakpoint (640px) - sm: */
+@media (min-width: 640px) {
+    .sm\:p-6 { padding: 1.5rem; }
+    .sm\:p-4 { padding: 1rem; }
+    .sm\:py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+    .sm\:py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+    .sm\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .sm\:px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .sm\:mb-4 { margin-bottom: 1rem; }
+    .sm\:mb-8 { margin-bottom: 2rem; }
+    .sm\:gap-2 { gap: 0.5rem; }
+    .sm\:gap-4 { gap: 1rem; }
+    .sm\:gap-6 { gap: 1.5rem; }
+    .sm\:text-sm { font-size: 0.875rem; }
+    .sm\:text-base { font-size: 1rem; }
+    .sm\:text-lg { font-size: 1.125rem; }
+    .sm\:text-2xl { font-size: 1.5rem; }
+    .sm\:text-3xl { font-size: 1.875rem; }
+    .sm\:text-5xl { font-size: 3rem; }
+    .sm\:w-3 { width: 0.75rem; }
+    .sm\:w-10 { width: 2.5rem; }
+    .sm\:h-3 { height: 0.75rem; }
+    .sm\:h-6 { height: 1.5rem; }
+    .sm\:h-10 { height: 2.5rem; }
+}
+
+.w-2 { width: 0.5rem; }
+.w-3 { width: 0.75rem; }
+.w-8 { width: 2rem; }
+.w-10 { width: 2.5rem; }
+.w-16 { width: 4rem; }
+
+.h-2 { height: 0.5rem; }
+.h-3 { height: 0.75rem; }
+.h-4 { height: 1rem; }
+.h-6 { height: 1.5rem; }
+.h-8 { height: 2rem; }
+.h-10 { height: 2.5rem; }
+.h-16 { height: 4rem; }
+
+.rounded-full { border-radius: 9999px; }
+.rounded { border-radius: 0.25rem; }
+.rounded-lg { border-radius: 0.5rem; }
+
+.flex { display: flex; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.flex-wrap { flex-wrap: wrap; }
+
+/* Grid Layout */
+.grid { display: grid; }
+.grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+.grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Medium Breakpoint (768px) - md: */
+@media (min-width: 768px) {
+    .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Large Breakpoint (1024px) - lg: */
+@media (min-width: 1024px) {
+    .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.font-bold { font-weight: bold; }
+.font-medium { font-weight: 500; }
+.font-medium { font-weight: 500; }
+.font-600 { font-weight: 600; }
+
+.text-white { color: white; }
+.text-gray-900 { color: #111827; }
+.text-gray-600 { color: #4b5563; }
+.text-gray-500 { color: #6b7280; }
+.text-indigo-600 { color: #4f46e5; }
+.text-green-600 { color: #16a34a; }
+.text-green-700 { color: #15803d; }
+.text-red-600 { color: #dc2626; }
+.text-blue-600 { color: #2563eb; }
+.text-blue-700 { color: #1d4ed8; }
+.text-orange-600 { color: #ea580c; }
+
+.text-xs { font-size: 0.75rem; }
+.text-sm { font-size: 0.875rem; }
+.text-base { font-size: 1rem; }
+.text-lg { font-size: 1.125rem; }
+.text-2xl { font-size: 1.5rem; }
+.text-3xl { font-size: 1.875rem; }
+.text-5xl { font-size: 3rem; }
+
+.text-center { text-align: center; }
+
+.bg-green-100 { background: #dcfce7; }
+.bg-red-100 { background: #fee2e2; }
+.bg-blue-100 { background: #dbeafe; }
+.bg-gray-100 { background: #f3f4f6; }
+.bg-gray-200 { background: #e5e7eb; }
+
+.border-t { border-top: 1px solid currentColor; }
+.border-gray-200 { border-color: #e5e7eb; }
+.border-bottom { border-bottom: 1px solid #eee; }
+.border-b { border-bottom: 1px solid #eee; }
+
+.transition-all { transition: all 0.3s ease; }
+.duration-500 { transition-duration: 500ms; }
+
+.opacity-75 { opacity: 0.75; }
+.opacity-80 { opacity: 0.8; }
+.opacity-90 { opacity: 0.9; }
+
+/* Animations */
+@keyframes pulse-ring {
+    0% { transform: scale(0.33); }
+    80%, 100% { opacity: 0; }
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.pulse-ring {
+    animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+.fade-in {
+    animation: fadeIn 0.5s ease-in;
+}
+
+/* Gradients */
+.gradient-success {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.gradient-danger {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+}
+
+.gradient-warning {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+.gradient-primary {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+}
+
+/* Dashboard Container - Explicit padding matching template */
+.dashboard-container {
+    padding-left: 1rem;      /* 16px - px-4 mobile */
+    padding-right: 1rem;     /* 16px - px-4 mobile */
+}
+
+@media (min-width: 640px) {
+    .dashboard-container {
+        padding-left: 1.5rem;  /* 24px - sm:px-6 */
+        padding-right: 1.5rem; /* 24px - sm:px-6 */
+    }
+}
+
+/* Tab Navigation */
+.tab-navigation {
+    display: flex;
+    gap: 0;
+    margin-bottom: 1.5rem;
+    background: white;
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.tab-button {
+    flex: 1;
+    padding: 12px 24px;
+    border: none;
+    background: transparent;
+    color: #6b7280;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+    font-size: 1rem;
+}
+
+.tab-button:hover {
+    background: #f3f4f6;
+    color: #374151;
+}
+
+.tab-button.active {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.pfsense-page {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.pfsense-page-header {
+    margin-bottom: 20px;
+}
+
+.pfsense-page-header h1 {
+    margin: 0;
+    color: #111827;
+    font-size: 1.75rem;
+}
+
+.pfsense-page-header p {
+    margin: 6px 0 0;
+    color: #6b7280;
+}
+
+.pfsense-device-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+    gap: 20px;
+}
+
+.pfsense-card {
+    overflow: hidden;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.pfsense-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.pfsense-card-header h2 {
+    margin: 0;
+    color: #111827;
+    font-size: 1.5rem;
+}
+
+.pfsense-card-header p {
+    margin: 6px 0 0;
+    color: #6b7280;
+}
+
+.pfsense-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 9999px;
+    background: #f3f4f6;
+    color: #4b5563;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.pfsense-status-online {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.pfsense-status-unavailable {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.pfsense-status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.pfsense-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+    padding: 16px;
+}
+
+.pfsense-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 68px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #f9fafb;
+}
+
+.pfsense-metric span {
+    color: #6b7280;
+    font-size: 0.875rem;
+}
+
+.pfsense-metric strong {
+    color: #111827;
+    font-size: 1.5rem;
+}
+
+.pfsense-system-info,
+.pfsense-updated {
+    grid-column: 1 / -1;
+    color: #6b7280;
+    font-size: 0.875rem;
+}
+
+.pfsense-updated {
+    padding: 16px 24px;
+    border-top: 1px solid #e5e7eb;
+}
+
+.pfsense-message {
+    margin: 20px 24px;
+    color: #4b5563;
+}
+
+.pfsense-error {
+    color: #b91c1c;
+}
+
+.page-content {
+    display: none;
+}
+
+.page-content.active {
+    display: block;
+}
+
+/* Tasmota Styles */
+.tasmota-page {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+
+.tasmota-header {
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    margin-bottom: 20px;
+}
+
+.controls {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    margin-bottom: 20px;
+}
+
+.button-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.devices-container {
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    overflow-x: auto;
+}
+
+.tasmota-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.tasmota-table th {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 15px;
+    text-align: left;
+    font-weight: 600;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.tasmota-table th:first-child {
+    border-top-left-radius: 10px;
+}
+
+.tasmota-table th:last-child {
+    border-top-right-radius: 10px;
+}
+
+.tasmota-table td {
+    padding: 15px;
+    border-bottom: 1px solid #eee;
+}
+
+.tasmota-table tr:hover {
+    background: #f9f9f9;
+}
+
+.tasmota-table tr:last-child td {
+    border-bottom: none;
+}
+
+.tasmota-table a {
+    color: #667eea;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.3s;
+}
+
+.tasmota-table a:hover {
+    color: #764ba2;
+    text-decoration: underline;
+}
+
+.uptime-highlight {
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+
+.loading {
+    text-align: center;
+    padding: 40px;
+    color: #666;
+    font-size: 1.2em;
+}
+
+.no-devices {
+    text-align: center;
+    padding: 60px 20px;
+    color: #999;
+}
+
+.no-devices svg {
+    width: 80px;
+    height: 80px;
+    margin-bottom: 20px;
+    opacity: 0.3;
+}
+
+.no-devices h3 {
+    margin: 10px 0;
+    font-size: 1.5em;
+}
+
+.error {
+    background: #ffebee;
+    color: #c62828;
+    padding: 15px;
+    border-radius: 6px;
+    margin-bottom: 20px;
+    border-left: 4px solid #c62828;
+}
+
+.refresh-indicator {
+    display: inline-block;
+    animation: rotate 1s linear infinite;
+    margin-left: 10px;
+}
+
+@keyframes rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* iPad Optimizations */
+.app-shell {
+    padding-bottom: 32px;
+}
+
+@media only screen
+and (min-device-width: 810px)
+and (max-device-width: 1080px)
+and (-webkit-min-device-pixel-ratio: 2) {
+    .app-shell {
+        padding-bottom: 8px !important;
+    }
+
+    .flex.items-center.gap-1.sm\:gap-2 {
+        min-height: 44px;
+    }
+
+    .tab-button {
+        padding: 14px 24px;
+        font-size: 1.1rem;
+    }
+}
+
+@media only screen
+and (min-device-width: 810px)
+and (max-device-width: 1080px)
+and (orientation: portrait) {
+    .dashboard-container {
+        padding-left: 1.5rem;
+        padding-right: 1.5rem;
+    }
+}
+
+/* Landscape Optimization */
+@media (max-width: 1024px) and (orientation: landscape) {
+    body {
+        font-size: 14px;
+    }
+    h1 {
+        font-size: 1.5rem !important;
+    }
+    h2 {
+        font-size: 1.25rem !important;
+    }
+    .status-card-number {
+        font-size: 2rem !important;
+    }
+    .overview-number {
+        font-size: 2.5rem !important;
+    }
+}
+
+/* App Background Gradient */
+.app-background {
+    background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%);
+    min-height: 100vh;
+}

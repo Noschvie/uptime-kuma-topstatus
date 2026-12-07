@@ -1,0 +1,47 @@
+{
+  "name": "uptime-kuma-topstatus",
+  "version": "2.4.0",
+  "description": "Uptime Kuma Topstatus Dashboard - Full Stack Application",
+  "private": true,
+  "type": "module",
+  "main": "backend/src/server.js",
+  "scripts": {
+    "start": "node backend/src/server.js",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "nodemon backend/src/server.js",
+    "dev:frontend": "vite",
+    "build": "vite build",
+    "build:frontend": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint frontend/src --ext js,jsx",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.4.0",
+    "@mui/material": "^9.4.0",
+    "@mui/x-data-grid": "^9.13.0",
+    "axios": "^1.20.0",
+    "body-parser": "^2.3.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "mqtt": "^5.15.2",
+    "prop-types": "^15.8.1",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.3",
+    "winston": "^3.19.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "concurrently": "^10.0.5",
+    "eslint": "^10.10.0",
+    "nodemon": "^3.1.14",
+    "vite": "^8.3.0"
+  }
+}

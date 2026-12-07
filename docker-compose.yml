@@ -1,0 +1,47 @@
+# Uptime-Kuma
+
+# docker compose stop uptime-kuma ; docker compose rm -f uptime-kuma ; docker compose up -d uptime-kuma
+# docker compose stop uptime-topstatus ; docker compose rm -f uptime-topstatus ; docker compose up -d uptime-topstatus
+
+# wget --user=noschvie --password=<...> http://baumgarten.example.org:8001/metrics
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    restart: unless-stopped
+    ports:
+      - 8001:8001  # <Host Port>:<Container Port>
+    env_file: .env
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./data:/app/data
+      - ./volumes/uptime-kuma:/app/data
+
+# docker inspect --format='{{json .State.Health}}' mqtt-publisher
+
+# sudo chown -R pi:pi ./volumes/topstatus/logs
+
+  uptime-topstatus:
+    build: .
+    container_name: uptime-topstatus
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "5000:5000"  # Web GUI Port
+    stop_grace_period: 3s  # Reduziert von 10s auf 3s
+    volumes:
+      - ./volumes/topstatus/logs:/app/logs:rw
+      - ./config/pfsense.json:/app/config/pfsense.json:ro
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
