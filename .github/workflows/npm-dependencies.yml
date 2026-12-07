@@ -2,7 +2,7 @@ name: Check npm dependencies
 
 on:
   push:
-    branches: [ "main", "development" ]
+    branches: [ "_main", "_development" ]
   pull_request:
   schedule:
     - cron: '23 4 * * 1'
