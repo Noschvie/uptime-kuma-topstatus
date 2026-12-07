@@ -355,6 +355,77 @@
     color: #b91c1c;
 }
 
+.pfsense-packages {
+    padding: 20px 24px;
+    border-top: 1px solid #e5e7eb;
+}
+
+.pfsense-packages-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.pfsense-packages-header h3 {
+    margin: 0;
+    color: #111827;
+    font-size: 1.1rem;
+}
+
+.pfsense-package-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.pfsense-package-summary div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #f9fafb;
+}
+
+.pfsense-package-summary span,
+.pfsense-package-time {
+    color: #6b7280;
+    font-size: 0.875rem;
+}
+
+.pfsense-package-summary strong {
+    color: #111827;
+    font-size: 1.25rem;
+}
+
+.pfsense-package-list {
+    list-style: none;
+    padding: 0;
+    margin: 16px 0 0;
+}
+
+.pfsense-package-list li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 8px 0;
+    border-bottom: 1px solid #e5e7eb;
+    overflow-wrap: anywhere;
+}
+
+.pfsense-package-list span {
+    color: #4b5563;
+    font-size: 0.875rem;
+}
+
+.pfsense-package-notice,
+.pfsense-package-time {
+    margin: 12px 0 0;
+}
+
 .page-content {
     display: none;
 }

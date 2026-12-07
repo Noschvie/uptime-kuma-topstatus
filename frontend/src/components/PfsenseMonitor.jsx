@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import PfsensePackageUpdates from './PfsensePackageUpdates';
 
 const metricDefinitions = [
     ['System temperature', 'temperatureC', '°C'],
@@ -115,6 +116,8 @@ function PfsenseMonitor({ socket }) {
                             </div>
                         </div>
                     }
+
+                    <PfsensePackageUpdates packageUpdates={device.packageUpdates} />
 
                     <footer className="pfsense-updated">
                         Last successful update: {device.lastSuccess

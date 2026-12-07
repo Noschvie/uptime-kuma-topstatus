@@ -6,6 +6,7 @@ Das optionale pfSense-Monitoring ergänzt das Topstatus-Dashboard um Systemwerte
 
 - Das Backend fragt `GET /api/v2/status/system` über HTTPS ab.
 - Zusätzlich ermittelt `GET /api/v2/system/packages` installierte Packages und deren Update-Status. Beide Abrufe sind unabhängig; ein Package-Fehler verändert den Systemstatus nicht.
+- Die Oberfläche zeigt pro Firewall die Anzahl installierter Packages und verfügbarer Updates, betroffene Packages mit installierter und verfügbarer Version sowie den Zeitpunkt der letzten erfolgreichen Prüfung. Bei Fehlern werden vorhandene ältere Ergebnisse ausdrücklich gekennzeichnet.
 - Die Abfrage läuft standardmäßig alle 60 Sekunden mit einem Timeout von 5 Sekunden. Die nächste Abfrage startet erst nach Abschluss der vorherigen.
 - Das Frontend zeigt den API-Verbindungsstatus, Temperatur, CPU-, RAM-, Swap- und Disk-Auslastung, Load Average sowie CPU-Modell und -Anzahl. MBUF wird nicht in der Oberfläche angezeigt.
 - API-Fehler werden als `unavailable` angezeigt. Der letzte erfolgreiche Messwert und dessen Zeitstempel bleiben für die Diagnose erhalten.
