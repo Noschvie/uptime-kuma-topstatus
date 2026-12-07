@@ -1,0 +1,32 @@
+name: Check npm dependencies
+
+on:
+  push:
+    branches: [ "main", "development" ]
+  pull_request:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Install dependencies from lockfile
+        run: npm ci --ignore-scripts --no-audit --include=dev
+
+      - name: Audit production and development dependencies
+        run: npm audit --include=dev --audit-level=low
