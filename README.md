@@ -1,23 +1,23 @@
 # Uptime Kuma Topstatus
 
-Eine production-ready Python-Anwendung, die Monitoring-Metriken von Uptime Kuma abruft und über eine Web GUI mit Echtzeit-Updates und MQTT publiziert.
+A production-ready Python application that retrieves monitoring metrics from Uptime Kuma and publishes them through a web GUI with real-time updates and MQTT.
 
 ## 📋 Features
 
-- ✅ Automatisches Polling von Uptime Kuma Metrics (konfigurierbar)
-- 📊 Aggregierte Status-Übersicht (UP, DOWN, PENDING, MAINTENANCE)
-- 🔄 MQTT Publishing mit QoS und Retain-Support
-- 💚 Last Will and Testament (LWT) für Verbindungsstatus
-- 🔒 Authentifizierung für Uptime Kuma und MQTT
-- 🌐 Moderne Web GUI mit Echtzeit-Updates via WebSocket
-- 🛡️ Optionales pfSense-Systemmonitoring für mehrere Firewalls (Details: [pfSense-Monitoring](docs/PFSENSE-MONITOR.md))
-- 🔧 Production-ready mit Thread-Safety und Auto-Reconnect
-- 🐳 Docker-ready mit Non-Root User
-- 📝 Umfangreiches Logging mit konfigurierbaren Log-Levels
-- ⚡ Exponential Backoff bei MQTT-Reconnects
-- 🚀 Graceful Shutdown mit ordentlichem Cleanup
+- ✅ Automatic polling of Uptime Kuma metrics (configurable)
+- 📊 Aggregated status overview (UP, DOWN, PENDING, MAINTENANCE)
+- 🔄 MQTT publishing with QoS and retain support
+- 💚 Last Will and Testament (LWT) for connection status
+- 🔒 Authentication for Uptime Kuma and MQTT
+- 🌐 Modern web GUI with real-time updates via WebSocket
+- 🛡️ Optional pfSense system monitoring for multiple firewalls (details: [pfSense monitoring](docs/PFSENSE-MONITOR.md))
+- 🔧 Production-ready with thread safety and automatic reconnection
+- 🐳 Docker-ready with a non-root user
+- 📝 Comprehensive logging with configurable log levels
+- ⚡ Exponential backoff for MQTT reconnections
+- 🚀 Graceful shutdown with proper cleanup
 
-## 🚀 Schnellstart
+## 🚀 Quick Start
 
 ### Docker Compose
 
@@ -39,9 +39,9 @@ services:
       retries: 3
 ```
 
-## ⚙️ Konfiguration
+## ⚙️ Configuration
 
-Erstelle eine `.env` Datei im Projekt-Root:
+Create a `.env` file in the project root:
 
 ```bash
 # MQTT Configuration
@@ -62,32 +62,32 @@ WEB_PORT=5000
 POLL_INTERVAL=30
 USE_PRODUCTION_SERVER=true
 
-# Flask Secret Key (Optional - wird automatisch generiert wenn nicht gesetzt)
-# Generiere mit: python -c "import secrets; print(secrets.token_hex(32))"
+# Flask Secret Key (optional - automatically generated if not set)
+# Generate with: python -c "import secrets; print(secrets.token_hex(32))"
 FLASK_SECRET_KEY=your-random-secret-key-here
 ```
 
-### Umgebungsvariablen
+### Environment Variables
 
-| Variable | Beschreibung | Erforderlich | Standard |
+| Variable | Description | Required | Default |
 |----------|--------------|--------------|----------|
-| `MQTT_BROKER` | MQTT Broker Hostname/IP | ✅ Ja | - |
-| `MQTT_PORT` | MQTT Broker Port | ❌ Nein | 1883 |
-| `MQTT_USERNAME` | MQTT Benutzername | ✅ Ja | - |
-| `MQTT_PASSWORD` | MQTT Passwort | ✅ Ja | - |
-| `MQTT_KEEPALIVE` | MQTT Keepalive in Sekunden | ❌ Nein | 60 |
-| `MQTT_TOPIC` | Topic für Metrics | ✅ Ja | - |
-| `UPTIME_KUMA_URL` | Uptime Kuma Metrics URL | ✅ Ja | - |
-| `UPTIME_KUMA_USERNAME` | Uptime Kuma Username | ✅ Ja | - |
-| `UPTIME_KUMA_PASSWORD` | Uptime Kuma Passwort | ✅ Ja | - |
-| `WEB_PORT` | Port für Web GUI | ❌ Nein | 5000 |
-| `POLL_INTERVAL` | Polling-Intervall in Sekunden | ❌ Nein | 30 |
-| `USE_PRODUCTION_SERVER` | Production Mode aktivieren | ❌ Nein | false |
-| `FLASK_SECRET_KEY` | Flask Secret Key | ❌ Nein | auto-generiert |
+| `MQTT_BROKER` | MQTT broker hostname/IP | ✅ Yes | - |
+| `MQTT_PORT` | MQTT broker port | ❌ No | 1883 |
+| `MQTT_USERNAME` | MQTT username | ✅ Yes | - |
+| `MQTT_PASSWORD` | MQTT password | ✅ Yes | - |
+| `MQTT_KEEPALIVE` | MQTT keepalive in seconds | ❌ No | 60 |
+| `MQTT_TOPIC` | Topic for metrics | ✅ Yes | - |
+| `UPTIME_KUMA_URL` | Uptime Kuma metrics URL | ✅ Yes | - |
+| `UPTIME_KUMA_USERNAME` | Uptime Kuma username | ✅ Yes | - |
+| `UPTIME_KUMA_PASSWORD` | Uptime Kuma password | ✅ Yes | - |
+| `WEB_PORT` | Web GUI port | ❌ No | 5000 |
+| `POLL_INTERVAL` | Polling interval in seconds | ❌ No | 30 |
+| `USE_PRODUCTION_SERVER` | Enable production mode | ❌ No | false |
+| `FLASK_SECRET_KEY` | Flask secret key | ❌ No | auto-generated |
 
 ## 📊 MQTT Output
 
-Die Anwendung publiziert alle 30 Sekunden (konfigurierbar) JSON-Daten im folgenden Format:
+The application publishes JSON data every 30 seconds (configurable) in the following format:
 
 ```json
 {
@@ -101,10 +101,10 @@ Die Anwendung publiziert alle 30 Sekunden (konfigurierbar) JSON-Daten im folgend
 
 ### MQTT Topics
 
-- **Metrics**: `<MQTT_TOPIC>` (konfigurierbar via .env)
+- **Metrics**: `<MQTT_TOPIC>` (configurable via .env)
 - **LWT Status**: `neunzehn/UptimeKumaTopstatus/status`
-  - `online` - Anwendung läuft
-  - `offline` - Anwendung gestoppt/getrennt
+  - `online` - application is running
+  - `offline` - application stopped/disconnected
 
 ## 🏠 Home Assistant Integration
 
@@ -144,51 +144,51 @@ mqtt:
       device_class: connectivity
 ```
 
-## 📁 Projektstruktur
+## 📁 Project Structure
 
 ```
 uptime-kuma-topstatus/
-├── .env                # Umgebungsvariablen (nicht in Git!)
-├── .env.example        # Beispiel-Konfiguration
-├── .gitignore          # Git Ignore-Datei
-├── README.md           # Diese Datei
+├── .env                # Environment variables (not in Git!)
+├── .env.example        # Example configuration
+├── .gitignore          # Git ignore file
+├── README.md           # This file
 ├── requirements.txt    # Python Dependencies
-├── main.py             # Hauptanwendung
+├── main.py             # Main application
 ├── templates/
 │   └── index.html      # Web GUI Template
 ├── static/
-│   └── (CSS/JS)        # Statische Dateien
+│   └── (CSS/JS)        # Static files
 └── logs/
     └── uptime-kuma-topstatus.log
 ```
 
 ## 🌐 Web GUI
 
-Nach dem Start ist das Dashboard erreichbar unter:
+After startup, the dashboard is available at:
 
 ```
 http://localhost:5000
 ```
 
-Oder von anderen Geräten im Netzwerk:
+Or from other devices on the network:
 
 ```
 http://<host-ip>:5000
 ```
 
-### ✨ Features der Web GUI
+### ✨ Web GUI Features
 
 #### 🔴 Real-time Updates
-- **WebSocket-Verbindung** für sofortige Updates (Threading-Mode)
-- **Live-Status** von MQTT und WebSocket
-- **Automatische Reconnects** bei Verbindungsverlust
-- **Thread-safe** State-Management
+- **WebSocket connection** for immediate updates (threading mode)
+- **Live status** of MQTT and WebSocket
+- **Automatic reconnection** if the connection is lost
+- **Thread-safe** state management
 
-#### 📊 Dashboard-Elemente
+#### 📊 Dashboard Elements
 
-1. **Header mit Status-Badges**
-   - WebSocket Connection Status (grün/rot)
-   - MQTT LWT Status (blau/grau)
+1. **Header with status badges**
+   - WebSocket Connection Status (green/red)
+   - MQTT LWT Status (blue/gray)
    - Last Update Timestamp
 
 2. **Overview Card**
@@ -196,32 +196,32 @@ http://<host-ip>:5000
    - Uptime Percentage
    - Visual Progress Bar
 
-3. **Status Cards** (4 Karten)
-   - Services UP (grün)
-   - Services DOWN (rot)
+3. **Status Cards** (4 cards)
+   - Services UP (green)
+   - Services DOWN (red)
    - Services in Maintenance (orange)
-   - Services Pending (blau)
+   - Services Pending (blue)
 
 4. **Distribution Bars**
-   - Prozentuale Verteilung aller Status
-   - Animierte Balken
+   - Percentage distribution of all statuses
+   - Animated bars
 
 #### 🎨 Design
-- Modernes, responsives Design
+- Modern, responsive design
 - Tailwind CSS Framework
-- Animationen und Transitions
-- Mobile-optimiert
+- Animations and transitions
+- Optimized for mobile devices
 
-## 📊 API-Endpoints
+## 📊 API Endpoints
 
-Die Anwendung stellt folgende REST-Endpoints bereit:
+The application provides the following REST endpoints:
 
 ### GET `/`
-- **Beschreibung**: Web Dashboard (HTML)
-- **Response**: HTML-Seite
+- **Description**: Web dashboard (HTML)
+- **Response**: HTML page
 
 ### GET `/api/metrics`
-- **Beschreibung**: Aktuelle Metriken als JSON
+- **Description**: Current metrics as JSON
 - **Response**:
 ```json
 {
@@ -238,7 +238,7 @@ Die Anwendung stellt folgende REST-Endpoints bereit:
 ```
 
 ### GET `/api/health`
-- **Beschreibung**: Health-Check Endpoint für Monitoring
+- **Description**: Health-check endpoint for monitoring
 - **Response**:
 ```json
 {
@@ -249,28 +249,28 @@ Die Anwendung stellt folgende REST-Endpoints bereit:
 ```
 
 ### GET `/api/pfsense/devices`
-- **Beschreibung**: Status und normalisierte Systemmetriken aller konfigurierten pfSense-Instanzen
-- **Konfiguration**: `config/pfsense.json` (per Volume nach `/app/config/pfsense.json` eingebunden); API-Schlüssel werden über Umgebungsvariablen bereitgestellt. Details und Legacy-Konfiguration siehe [pfSense-Monitoring](docs/PFSENSE-MONITOR.md)
+- **Description**: Status and normalized system metrics for all configured pfSense instances
+- **Configuration**: `config/pfsense.json` (mounted as a volume at `/app/config/pfsense.json`); API keys are supplied through environment variables. For details and legacy configuration, see [pfSense monitoring](docs/PFSENSE-MONITOR.md)
 
 ### WebSocket Events (Socket.IO)
 
 #### Client → Server
-- `connect` - Verbindung hergestellt
+- `connect` - connection established
 
 #### Server → Client
-- `metrics_update` - Neue Metriken verfügbar (Payload: metrics object)
-- `mqtt_status` - MQTT-Status geändert (Payload: {status: "online"|"offline"})
-- `pfsense_devices_update` - pfSense-Status und Systemmetriken aktualisiert
-- `disconnect` - Verbindung getrennt
+- `metrics_update` - new metrics available (payload: metrics object)
+- `mqtt_status` - MQTT status changed (payload: {status: "online"|"offline"})
+- `pfsense_devices_update` - pfSense status and system metrics updated
+- `disconnect` - connection closed
 
-## 🔧 Konfiguration
+## 🔧 Configuration
 
-### Port ändern
+### Change the Port
 
-In der `.env` Datei:
+In the `.env` file:
 
 ```bash
-WEB_PORT=8080  # Ändere auf gewünschten Port
+WEB_PORT=8080  # Change to the desired port
 ```
 
 In `docker-compose.yml`:
@@ -280,21 +280,21 @@ ports:
   - "8080:8080"  # Host:Container
 ```
 
-### Polling-Intervall anpassen
+### Adjust the Polling Interval
 
 ```bash
 # .env
-POLL_INTERVAL=60  # Alle 60 Sekunden (empfohlen: 30-120)
+POLL_INTERVAL=60  # Every 60 seconds (recommended: 30-120)
 ```
 
-### Production Mode aktivieren
+### Enable Production Mode
 
 ```bash
 # .env
 USE_PRODUCTION_SERVER=true
 ```
 
-**Hinweis**: Der Production Mode ändert nur das Logging-Verhalten. Die Anwendung verwendet Flask-SocketIO's eingebauten Server (Werkzeug), der für bis zu 10 gleichzeitige WebSocket-Clients perfekt geeignet ist.
+**Note**: Production mode only changes logging behavior. The application uses Flask-SocketIO's built-in server (Werkzeug), which is well suited for up to 10 concurrent WebSocket clients.
 
 ### Reverse Proxy (Nginx)
 
@@ -314,7 +314,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         
-        # Timeouts für WebSocket
+        # Timeouts for WebSocket
         proxy_connect_timeout 7d;
         proxy_send_timeout 7d;
         proxy_read_timeout 7d;
@@ -335,13 +335,13 @@ labels:
 
 ## 🔍 Logging
 
-Logs werden nach geschrieben:
-- **Console**: Stdout für Docker/systemd
+Logs are written to:
+- **Console**: stdout for Docker/systemd
 - **File**: `logs/uptime-kuma-topstatus.log`
 
-Log-Level: `DEBUG` (alle Informationen werden geloggt)
+Log level: `DEBUG` (all information is logged)
 
-### Log-Formate
+### Log Formats
 
 ```
 2026-01-10 15:30:45,123 - INFO - MQTT: Successfully connected to MQTT Broker
@@ -352,136 +352,136 @@ Log-Level: `DEBUG` (alle Informationen werden geloggt)
 
 ## 🛠 Troubleshooting
 
-### Container startet nicht
+### Container Does Not Start
 
 ```bash
-# Logs anzeigen
+# View logs
 docker logs uptime-kuma-topstatus
 
-# Umgebungsvariablen prüfen
+# Check environment variables
 docker exec uptime-kuma-topstatus env | grep -E 'MQTT|UPTIME'
 
-# Fehlende Environment-Variablen
-# Die App zeigt genau welche Variablen fehlen
+# Missing environment variables
+# The app shows exactly which variables are missing
 ```
 
 ### MQTT Connection Timeout
 
 ```bash
-# MQTT Broker Erreichbarkeit prüfen
+# Check MQTT broker connectivity
 telnet your-mqtt-broker 1883
 
-# Credentials testen
+# Test credentials
 mosquitto_sub -h your-mqtt-broker -u username -P password -t test
 
-# MQTT Reconnect prüfen (exponential backoff)
-# Die App versucht automatisch 10x zu reconnecten mit steigenden Intervallen
+# Check MQTT reconnection (exponential backoff)
+# The app automatically attempts to reconnect 10 times with increasing intervals
 docker logs -f uptime-kuma-topstatus | grep "MQTT"
 ```
 
-### Keine Metriken empfangen
+### No Metrics Received
 
-- ✅ Uptime Kuma URL korrekt? (sollte auf `/metrics` enden)
-- ✅ Credentials für Uptime Kuma korrekt?
-- ✅ MQTT Topic korrekt in Home Assistant konfiguriert?
-- ✅ Uptime Kuma erreichbar? (HTTP Basic Auth funktioniert?)
+- ✅ Is the Uptime Kuma URL correct? (It should end in `/metrics`.)
+- ✅ Are the Uptime Kuma credentials correct?
+- ✅ Is the MQTT topic configured correctly in Home Assistant?
+- ✅ Is Uptime Kuma reachable? (Does HTTP Basic Auth work?)
 
-### Web GUI lädt nicht
+### Web GUI Does Not Load
 
 ```bash
-# Prüfe ob Port frei ist
+# Check whether the port is available
 netstat -tulpn | grep 5000
-# oder
+# or
 ss -tulpn | grep 5000
 
-# Prüfe Container-Logs
+# Check container logs
 docker logs uptime-kuma-topstatus
 
-# Prüfe Health-Status
+# Check health status
 curl http://localhost:5000/api/health
 
-# Response sollte sein:
+# The response should be:
 # {"status":"healthy","mqtt_connected":true,"timestamp":"..."}
 ```
 
-### WebSocket verbindet nicht
+### WebSocket Does Not Connect
 
 ```bash
-# Prüfe ob Socket.IO läuft
+# Check whether Socket.IO is running
 curl http://localhost:5000/socket.io/?EIO=4&transport=polling
 
-# Firewall-Regel hinzufügen
+# Add a firewall rule
 sudo ufw allow 5000/tcp
 
-# Browser Console prüfen (F12)
-# Sollte zeigen: "Socket.IO connection established"
+# Check the browser console (F12)
+# It should show: "Socket.IO connection established"
 ```
 
 ### "RuntimeError: Cannot obtain socket from WSGI environment"
 
-**Ursache**: Dieser Fehler trat auf wenn Waitress als WSGI-Server verwendet wurde. Waitress unterstützt keine WebSockets.
+**Cause**: This error occurred when Waitress was used as the WSGI server. Waitress does not support WebSockets.
 
-**Lösung**: Die aktuelle Version verwendet Flask-SocketIO's eingebauten Server (Werkzeug), der WebSockets unterstützt. Dieser Fehler sollte nicht mehr auftreten.
+**Solution**: The current version uses Flask-SocketIO's built-in server (Werkzeug), which supports WebSockets. This error should no longer occur.
 
-### Keine Daten sichtbar
+### No Data Visible
 
 ```bash
-# Prüfe MQTT-Verbindung im Backend
+# Check the MQTT connection in the backend
 docker logs uptime-kuma-topstatus | grep "MQTT.*connected"
 
-# Teste API-Endpoint
+# Test the API endpoint
 curl http://localhost:5000/api/metrics
 
-# Sollte aktuelles metrics JSON zurückgeben
+# Should return the current metrics JSON
 ```
 
-### Log-Dateien prüfen
+### Check Log Files
 
 ```bash
-# Im Container
+# In the container
 docker exec uptime-kuma-topstatus cat /app/logs/uptime-kuma-topstatus.log
 
-# Lokal
+# Locally
 tail -f logs/uptime-kuma-topstatus.log
 
-# Nur Fehler anzeigen
+# Show only errors
 grep ERROR logs/uptime-kuma-topstatus.log
 
-# Nur MQTT-bezogene Logs
+# Show only MQTT-related logs
 grep MQTT logs/uptime-kuma-topstatus.log
 ```
 
-## 🔒 Sicherheit
+## 🔒 Security
 
 ### Flask Secret Key
 
-Die Anwendung verwendet einen Secret Key für Flask's Session-Handling (aktuell nicht aktiv genutzt, aber Best Practice).
+The application uses a secret key for Flask's session handling (not currently used, but considered a best practice).
 
 ```bash
-# Generiere einen sicheren Key
+# Generate a secure key
 python -c "import secrets; print(secrets.token_hex(32))"
 
-# Füge in .env hinzu
-FLASK_SECRET_KEY=<generierter-key>
+# Add to .env
+FLASK_SECRET_KEY=<generated-key>
 ```
 
-**Hinweis**: Wenn kein Key gesetzt ist, wird automatisch einer generiert. In Production sollten Sie einen festen Key setzen.
+**Note**: If no key is set, one is generated automatically. In production, you should set a fixed key.
 
-### HTTPS mit Let's Encrypt
+### HTTPS with Let's Encrypt
 
 ```bash
-# Certbot installieren
+# Install Certbot
 sudo apt install certbot python3-certbot-nginx
 
-# Zertifikat erstellen
+# Create a certificate
 sudo certbot --nginx -d status.example.com
 
-# Nginx config wird automatisch angepasst für HTTPS
+# The Nginx configuration is automatically updated for HTTPS
 ```
 
-### Basis-Authentifizierung (Optional)
+### Basic Authentication (Optional)
 
-Für zusätzliche Sicherheit können Sie HTTP Basic Auth vor die Anwendung schalten:
+For additional security, you can put HTTP Basic Auth in front of the application:
 
 **Nginx:**
 ```nginx
@@ -490,7 +490,7 @@ location / {
     auth_basic_user_file /etc/nginx/.htpasswd;
     
     proxy_pass http://localhost:5000;
-    # ... rest der config
+    # ... rest of the configuration
 }
 ```
 
@@ -501,82 +501,82 @@ labels:
   - "traefik.http.routers.topstatus.middlewares=auth"
 ```
 
-## 📱 Mobile Ansicht
+## 📱 Mobile View
 
-Das Dashboard ist vollständig responsiv und funktioniert auf:
+The dashboard is fully responsive and works on:
 - 📱 Smartphones (iOS/Android)
 - 📲 Tablets
-- 💻 Desktop-Browsern
+- 💻 Desktop browsers
 - 🖥️ Large Displays
 
-## 🏗️ Architektur & Performance
+## 🏗️ Architecture & Performance
 
 ### Threading Model
 
-Die Anwendung verwendet **Threading Mode** (nicht eventlet/gevent) aus folgenden Gründen:
+The application uses **threading mode** (not eventlet/gevent) for the following reasons:
 
-- ✅ **Maximum Compatibility**: Funktioniert perfekt mit paho-mqtt
-- ✅ **No Monkey-Patching**: Vermeidet subtile Bugs durch Patching
-- ✅ **Cross-Platform**: Funktioniert auf Windows, Linux, Mac
-- ✅ **Sufficient Performance**: Perfekt für 10-50 gleichzeitige WebSocket-Clients
+- ✅ **Maximum Compatibility**: Works seamlessly with paho-mqtt
+- ✅ **No Monkey-Patching**: Avoids subtle bugs caused by patching
+- ✅ **Cross-Platform**: Works on Windows, Linux, and Mac
+- ✅ **Sufficient Performance**: Well suited for 10–50 concurrent WebSocket clients
 
 ### Thread Safety
 
 - **RLock** for shared state (mqtt_connected, mqtt_status, latest_metrics)
-- Thread-safe Properties mit Gettern/Settern
-- Keine Race Conditions bei concurrent access
+- Thread-safe properties with getters/setters
+- No race conditions during concurrent access
 
-### MQTT Reconnect Strategie
+### MQTT Reconnection Strategy
 
 - **Exponential Backoff**: 5s → 7.5s → 11.25s → ... max 60s
-- **Max Retries**: 10 Versuche
-- **Non-Blocking**: Reconnects laufen in separatem Thread
+- **Max Retries**: 10 attempts
+- **Non-Blocking**: Reconnections run in a separate thread
 
 ### Graceful Shutdown
 
 - Proper LWT (Last Will Testament) Handling
-- `wait_for_publish()` für finale Messages
-- Sauberes Cleanup aller Threads und Connections
+- `wait_for_publish()` for final messages
+- Clean shutdown of all threads and connections
 
-## 🧪 Entwicklung & Testing
+## 🧪 Development & Testing
 
-### Manueller Test
+### Manual Test
 
 ```bash
-# MQTT Publish testen
+# Test MQTT publishing
 mosquitto_pub -h mqtt-broker -u user -P pass \
   -t neunzehn/UptimeKumaTopstatus \
   -m '{"Timestamp":"15:30:45","UP":10,"DOWN":0,"MAINTENANCE":0,"PENDING":0}'
 
-# Uptime Kuma Metrics abrufen
+# Retrieve Uptime Kuma metrics
 curl -u username:password https://status.example.com/metrics
 
 # Health Check
 curl http://localhost:5000/api/health
 
-# WebSocket Test (benötigt wscat)
+# WebSocket test (requires wscat)
 npm install -g wscat
 wscat -c ws://localhost:5000/socket.io/?EIO=4&transport=websocket
 ```
 
 ### Performance Monitoring
 
-Die Anwendung logged automatisch:
-- Request-Zeiten zu Uptime Kuma
-- MQTT Publish-Status
-- WebSocket Connection Events
-- Thread-Anzahl und Status
+The application automatically logs:
+- Request times for Uptime Kuma
+- MQTT publish status
+- WebSocket connection events
+- Thread count and status
 
-### Dependencies Update
+### Update Dependencies
 
 ```bash
-# Aktuelle Versionen prüfen
+# Check current versions
 pip list --outdated
 
-# Update durchführen
+# Perform the update
 pip install --upgrade -r requirements.txt
 
-# Neue requirements.txt generieren
+# Generate a new requirements.txt
 pip freeze > requirements.txt
 ```
 
@@ -615,42 +615,42 @@ networks:
     driver: bridge
 ```
 
-## 📄 Lizenz
+## 📄 License
 
-MIT License - siehe LICENSE Datei
+MIT License - see the LICENSE file
 
 ## 🤝 Contributing
 
-Pull Requests sind willkommen! Für größere Änderungen bitte zuerst ein Issue öffnen.
+Pull requests are welcome! For larger changes, please open an issue first.
 
 ### Contribution Guidelines
 
-1. Fork das Repository
-2. Erstelle einen Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit deine Änderungen (`git commit -m 'Add some AmazingFeature'`)
-4. Push zum Branch (`git push origin feature/AmazingFeature`)
-5. Öffne einen Pull Request
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a pull request
 
 ## 📞 Support
 
-Bei Problemen bitte ein Issue im GitHub Repository erstellen.
+If you encounter problems, please open an issue in the GitHub repository.
 
 ## 🔄 Changelog
 
-### Version 2.1.0 (Januar 2026)
-- ✨ Thread-safe state management mit RLock
-- ✨ Exponential backoff für MQTT reconnects
-- ✨ Graceful shutdown mit proper LWT handling
-- 🐛 Fix: WebSocket support (entfernt Waitress, nutzt Werkzeug)
+### Version 2.1.0 (January 2026)
+- ✨ Thread-safe state management with RLock
+- ✨ Exponential backoff for MQTT reconnects
+- ✨ Graceful shutdown with proper LWT handling
+- 🐛 Fix: WebSocket support (removed Waitress, uses Werkzeug)
 - 🐛 Fix: Race conditions in shared state
-- 📝 Umfangreiche Dokumentation und Code-Kommentare
-- 🔧 Auto-generation von FLASK_SECRET_KEY
+- 📝 Comprehensive documentation and code comments
+- 🔧 Auto-generation of FLASK_SECRET_KEY
 
-### Version 2.0 (Januar 2026)
-- ✨ Web GUI mit Echtzeit-Updates
+### Version 2.0 (January 2026)
+- ✨ Web GUI with real-time updates
 - ✨ REST API Endpoints
 - ✨ WebSocket Integration
-- 📊 Modernes Dashboard-Design
+- 📊 Modern dashboard design
 
 ### Version 1.0
 - ✨ Initial Release
@@ -659,8 +659,8 @@ Bei Problemen bitte ein Issue im GitHub Repository erstellen.
 
 ---
 
-**Version**: 2.1.0  
-**Autor**: Norbert Schemmer  
-**Letzte Aktualisierung**: Januar 2026  
-**Python Version**: 3.11+  
+**Version**: 2.1.0<br>
+**Author**: Norbert Schemmer<br>
+**Last updated**: January 2026<br>
+**Python Version**: 3.11+<br>
 **License**: MIT
