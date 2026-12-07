@@ -4,6 +4,7 @@ import https from 'node:https';
 import axios from 'axios';
 
 const API_PATH = '/api/v2/status/system';
+const PACKAGES_API_PATH = '/api/v2/system/packages';
 const SENSITIVE_FIELD = /api.?key|authorization|password|token|secret|credential|cookie/i;
 const MAX_LOG_BODY_LENGTH = 2000;
 
@@ -15,11 +16,15 @@ function sanitizeForLog(value, apiKey, depth = 0) {
             : redacted;
     }
 
+    if (value && typeof value === 'object' && depth >= 5) {
+        return '[truncated]';
+    }
+
     if (Array.isArray(value)) {
         return value.slice(0, 50).map(item => sanitizeForLog(item, apiKey, depth + 1));
     }
 
-    if (value && typeof value === 'object' && depth < 5) {
+    if (value && typeof value === 'object') {
         return Object.fromEntries(Object.entries(value).slice(0, 50).map(([key, item]) => [
             key,
             SENSITIVE_FIELD.test(key) ? '[REDACTED]' : sanitizeForLog(item, apiKey, depth + 1)
@@ -100,6 +105,44 @@ function normalizeMetrics(data) {
     };
 }
 
+function normalizePackages(body) {
+    if (!body || typeof body !== 'object' || Array.isArray(body) ||
+        (Object.hasOwn(body, 'code') && body.code !== 200) ||
+        (Object.hasOwn(body, 'response_id') && body.response_id !== 'SUCCESS') ||
+        !Array.isArray(body.data)) {
+        throw new Error('Invalid pfSense packages response data');
+    }
+
+    const packages = body.data.map(pkg => {
+        if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg) ||
+            typeof pkg.name !== 'string' || !pkg.name.trim() ||
+            typeof pkg.installed_version !== 'string' || !pkg.installed_version.trim() ||
+            typeof pkg.update_available !== 'boolean' ||
+            (Object.hasOwn(pkg, 'latest_version') &&
+                (typeof pkg.latest_version !== 'string' || !pkg.latest_version.trim()))) {
+            throw new Error('Invalid or incomplete pfSense package metadata');
+        }
+
+        return {
+            name: pkg.name,
+            version: pkg.installed_version,
+            available_version: pkg.latest_version ?? null,
+            update_available: pkg.update_available
+        };
+    });
+
+    if (new Set(packages.map(pkg => pkg.name)).size !== packages.length) {
+        throw new Error('Duplicate packages in pfSense API response');
+    }
+
+    return {
+        timestamp: new Date().toISOString(),
+        packages_total: packages.length,
+        updates_available: packages.filter(pkg => pkg.update_available).length,
+        packages
+    };
+}
+
 class PfsenseCollector extends EventEmitter {
     constructor(config, logger) {
         super();
@@ -116,7 +159,13 @@ class PfsenseCollector extends EventEmitter {
             status: config.enabled ? 'unavailable' : 'disabled',
             lastSuccess: null,
             lastError: config.enabled ? null : 'pfSense integration is disabled',
-            metrics: null
+            metrics: null,
+            packageUpdates: {
+                status: config.enabled ? 'unavailable' : 'disabled',
+                lastSuccess: null,
+                lastError: config.enabled ? null : 'pfSense integration is disabled',
+                data: null
+            }
         };
 
         if (config.enabled && config.caCertPath) {
@@ -149,7 +198,16 @@ class PfsenseCollector extends EventEmitter {
             ...this.snapshot,
             metrics: this.snapshot.metrics
                 ? { ...this.snapshot.metrics, cpuLoadAverage: this.snapshot.metrics.cpuLoadAverage?.slice() ?? null }
-                : null
+                : null,
+            packageUpdates: {
+                ...this.snapshot.packageUpdates,
+                data: this.snapshot.packageUpdates.data
+                    ? {
+                        ...this.snapshot.packageUpdates.data,
+                        packages: this.snapshot.packageUpdates.data.packages.map(pkg => ({ ...pkg }))
+                    }
+                    : null
+            }
         };
     }
 
@@ -159,27 +217,50 @@ class PfsenseCollector extends EventEmitter {
         }
 
         this.polling = true;
-        let requestUrl = null;
-        let response = null;
         try {
             const missingConfiguration = [
                 !this.config.baseUrl && 'base URL',
                 !this.config.apiKey && 'API key'
             ].filter(Boolean);
             if (missingConfiguration.length > 0) {
-                this._recordFailure(
-                    `Missing pfSense ${missingConfiguration.join(' and ')} for instance "${this.config.id}"`
-                );
+                const message = `Missing pfSense ${missingConfiguration.join(' and ')} for instance "${this.config.id}"`;
+                this._recordFailure(message);
+                this._recordPackageFailure(message);
                 return this.getSnapshot();
             }
 
-            const baseUrl = new URL(this.config.baseUrl);
-            if (baseUrl.protocol !== 'https:') {
-                this._recordFailure('pfSense base URL must use HTTPS');
+            let baseUrl;
+            try {
+                baseUrl = new URL(this.config.baseUrl);
+            } catch {
+                this._recordFailure('Invalid pfSense base URL');
+                this._recordPackageFailure('Invalid pfSense base URL');
+                return this.getSnapshot();
+            }
+            if (baseUrl.protocol !== 'https:' || baseUrl.username || baseUrl.password ||
+                baseUrl.search || baseUrl.hash) {
+                const message = 'pfSense base URL must use HTTPS without credentials, query, or fragment';
+                this._recordFailure(message);
+                this._recordPackageFailure(message);
                 return this.getSnapshot();
             }
 
-            requestUrl = `${this.config.baseUrl.replace(/\/+$/, '')}${API_PATH}`;
+            await Promise.all([
+                this._pollResource(API_PATH, false),
+                this._pollResource(PACKAGES_API_PATH, true)
+            ]);
+        } finally {
+            this.polling = false;
+            this.emit('update', this.getSnapshot());
+        }
+
+        return this.getSnapshot();
+    }
+
+    async _pollResource(path, isPackages) {
+        const requestUrl = `${this.config.baseUrl.replace(/\/+$/, '')}${path}`;
+        let response = null;
+        try {
             response = await axios.get(requestUrl, {
                 headers: new axios.AxiosHeaders({
                     'X-API-Key': this.config.apiKey,
@@ -191,13 +272,21 @@ class PfsenseCollector extends EventEmitter {
                 maxRedirects: 0
             });
 
-            this.snapshot = {
-                ...this.snapshot,
-                status: 'online',
-                lastSuccess: new Date().toISOString(),
-                lastError: null,
-                metrics: normalizeMetrics(response.data)
-            };
+            if (isPackages) {
+                const data = normalizePackages(response.data);
+                this.snapshot = {
+                    ...this.snapshot,
+                    packageUpdates: { status: 'online', lastSuccess: data.timestamp, lastError: null, data }
+                };
+            } else {
+                this.snapshot = {
+                    ...this.snapshot,
+                    status: 'online',
+                    lastSuccess: new Date().toISOString(),
+                    lastError: null,
+                    metrics: normalizeMetrics(response.data)
+                };
+            }
         } catch (error) {
             const failedResponse = error.response || response;
             const message = getFailureMessage(error, failedResponse);
@@ -205,7 +294,7 @@ class PfsenseCollector extends EventEmitter {
             const responseHeaders = failedResponse?.headers
                 ? sanitizeForLog(Object.fromEntries(Object.entries(failedResponse.headers)), this.config.apiKey)
                 : null;
-            this._recordFailure(message, {
+            const details = {
                 request: {
                     method: 'GET',
                     url: sanitizeForLog(getSafeUrl(requestUrl || this.config.baseUrl), this.config.apiKey),
@@ -214,7 +303,7 @@ class PfsenseCollector extends EventEmitter {
                 },
                 response: failedResponse ? {
                     status: failedResponse.status,
-                    statusText: failedResponse.statusText,
+                    statusText: sanitizeForLog(failedResponse.statusText, this.config.apiKey),
                     headers: responseHeaders,
                     body: sanitizeForLog(failedResponse.data, this.config.apiKey)
                 } : null,
@@ -222,18 +311,26 @@ class PfsenseCollector extends EventEmitter {
                     code: error.code || null,
                     message: sanitizeForLog(error.message, this.config.apiKey)
                 }
-            });
-        } finally {
-            this.polling = false;
-            this.emit('update', this.getSnapshot());
+            };
+            if (isPackages) {
+                this._recordPackageFailure(message, details);
+            } else {
+                this._recordFailure(message, details);
+            }
         }
-
-        return this.getSnapshot();
     }
 
     _recordFailure(message, details = {}) {
         this.snapshot = { ...this.snapshot, status: 'unavailable', lastError: message };
         this.logger.warn('pfSense poll failed', { id: this.config.id, message, ...details });
+    }
+
+    _recordPackageFailure(message, details = {}) {
+        this.snapshot = {
+            ...this.snapshot,
+            packageUpdates: { ...this.snapshot.packageUpdates, status: 'unavailable', lastError: message }
+        };
+        this.logger.warn('pfSense package poll failed', { id: this.config.id, message, ...details });
     }
 
     async startPolling() {

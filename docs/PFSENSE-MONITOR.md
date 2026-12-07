@@ -5,6 +5,7 @@ Das optionale pfSense-Monitoring ergänzt das Topstatus-Dashboard um Systemwerte
 ## Funktionsumfang
 
 - Das Backend fragt `GET /api/v2/status/system` über HTTPS ab.
+- Zusätzlich ermittelt `GET /api/v2/system/packages` installierte Packages und deren Update-Status. Beide Abrufe sind unabhängig; ein Package-Fehler verändert den Systemstatus nicht.
 - Die Abfrage läuft standardmäßig alle 60 Sekunden mit einem Timeout von 5 Sekunden. Die nächste Abfrage startet erst nach Abschluss der vorherigen.
 - Das Frontend zeigt den API-Verbindungsstatus, Temperatur, CPU-, RAM-, Swap- und Disk-Auslastung, Load Average sowie CPU-Modell und -Anzahl. MBUF wird nicht in der Oberfläche angezeigt.
 - API-Fehler werden als `unavailable` angezeigt. Der letzte erfolgreiche Messwert und dessen Zeitstempel bleiben für die Diagnose erhalten.
@@ -76,7 +77,7 @@ PFSENSE_CA_CERT_PATH=/app/certs/pfsense-ca.pem
 
 Änderungen an `config/pfsense.json` werden beim Start eingelesen. Nach Änderungen muss der Container neu gestartet werden, zum Beispiel mit `docker compose restart uptime-topstatus`. Die Datei gewinnt Vorrang, wenn gleichzeitig `PFSENSE_INSTANCES` gesetzt ist. Die älteren Variablen `PFSENSE_ENABLED`, `PFSENSE_NAME`, `PFSENSE_BASE_URL` und `PFSENSE_API_KEY` funktionieren weiterhin für eine einzelne Firewall, sofern weder `PFSENSE_CONFIG_FILE` noch `PFSENSE_INSTANCES` gesetzt ist.
 
-Lege echte Schlüssel nicht im Repository ab. Für selbstsignierte Zertifikate muss die jeweilige CA-PEM-Datei dem Container sicher bereitgestellt werden. Die Zertifikatsprüfung bleibt aktiv; HTTP und das Deaktivieren der TLS-Prüfung werden nicht unterstützt.
+Lege echte Schlüssel nicht im Repository ab und beschränke die Berechtigungen der Schlüssel auf die lesenden GET-Endpunkte `/api/v2/status/system` und `/api/v2/system/packages`. HTTP wird nicht unterstützt. Für die Zertifikatsprüfung muss die jeweilige CA-PEM-Datei dem Container sicher bereitgestellt werden; ohne konfigurierte CA ist die Prüfung derzeit deaktiviert und das Backend protokolliert eine Warnung.
 
 ## API und Daten
 
@@ -105,6 +106,30 @@ Lege echte Schlüssel nicht im Repository ab. Für selbstsignierte Zertifikate m
         "cpuLoadAverage": [0.21, 0.17, 0.12],
         "cpuModel": "Intel(R) Celeron(R) J4125 CPU @ 2.00GHz",
         "cpuCount": 4
+      },
+      "packageUpdates": {
+        "status": "online",
+        "lastSuccess": "2026-11-28T15:00:00.000Z",
+        "lastError": null,
+        "data": {
+          "timestamp": "2026-11-28T15:00:00.000Z",
+          "packages_total": 2,
+          "updates_available": 1,
+          "packages": [
+            {
+              "name": "haproxy",
+              "version": "0.61",
+              "available_version": "0.62",
+              "update_available": true
+            },
+            {
+              "name": "pfBlockerNG-devel",
+              "version": "3.2",
+              "available_version": "3.2",
+              "update_available": false
+            }
+          ]
+        }
       }
     }
   ],
@@ -113,6 +138,12 @@ Lege echte Schlüssel nicht im Repository ab. Für selbstsignierte Zertifikate m
 ```
 
 Das Backend sendet Updates zusätzlich über das Socket.IO-Event `pfsense_devices_update`. Der Schlüssel `lastSuccess` bezeichnet die letzte erfolgreiche Messung und ändert sich bei einem Fehler nicht; `status` wechselt dann auf `unavailable`.
+
+`packageUpdates` hat einen eigenen Status und Zeitstempel. Bei einem Fehler bleiben `data` und `lastSuccess` der letzten erfolgreichen Package-Abfrage erhalten, während `status` auf `unavailable` wechselt und `lastError` den Fehler beschreibt. Vor der ersten erfolgreichen Abfrage ist `data` null. Verbraucher müssen daher den Package-Status prüfen und dürfen alte Daten nicht als aktuellen Status interpretieren. Die Liste der betroffenen Packages ergibt sich aus `data.packages` mit `update_available: true`.
+
+Die pfSense REST API liefert `installed_version`, `latest_version` und das boolesche `update_available`; diese werden ohne eigene Versionsvergleiche übernommen. Ein nicht geliefertes `latest_version` wird als `available_version: null` dargestellt. Leere oder ungültige gelieferte Versionsmetadaten, fehlende installierte Versionen oder fehlende beziehungsweise ungültige Update-Flags führen zu `unavailable`. Fehler der API, einschließlich Authentifizierung, Timeout und nicht verfügbarer Repository-Metadaten, werden protokolliert statt als null Updates gewertet. Die Aktualität der Repository-Metadaten hängt vom Cache der pfSense REST API ab; eine erfolgreiche Abfrage erzwingt keine Aktualisierung dieses Caches.
+
+Eine leere Package-Liste gilt als erfolgreich. Wenn die pfSense-API selbst einen Repository-Fehler als gültige leere Liste oder mit plausiblen, aber veralteten Update-Flags meldet, lässt sich dieser Zustand anhand der Antwort nicht erkennen.
 
 ## Aktueller Umfang
 
