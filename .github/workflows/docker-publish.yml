@@ -1,4 +1,3 @@
-
 name: Build and Push Uptime Kuma Topstatus
 
 on:
@@ -6,10 +5,13 @@ on:
     branches: [ "main", "development" ]
     tags: [ "v*" ]
 
-# Permissions for GitHub Container Registry
 permissions:
   contents: read
   packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: noschvie/uptime-kuma-topstatus
 
 jobs:
   build-and-push:
@@ -25,7 +27,7 @@ jobs:
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          registry: ghcr.io
+          registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
@@ -33,7 +35,7 @@ jobs:
         id: meta_topstatus
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=ref,event=branch
@@ -48,5 +50,5 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta_topstatus.outputs.tags }}
           labels: ${{ steps.meta_topstatus.outputs.labels }}
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache,mode=max
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache,mode=max
