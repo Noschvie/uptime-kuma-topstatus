@@ -12,7 +12,57 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
+
+type fakeKuma struct {
+	latest  *uptimekuma.Metrics
+	history []uptimekuma.HistoryEntry
+}
+
+func (f fakeKuma) Latest() (uptimekuma.Metrics, bool) {
+	if f.latest == nil {
+		return uptimekuma.Metrics{}, false
+	}
+	return *f.latest, true
+}
+
+func (f fakeKuma) History() []uptimekuma.HistoryEntry { return f.history }
+
+func TestMetrics(t *testing.T) {
+	get := func(deps Deps, path string) (int, string) {
+		rec := httptest.NewRecorder()
+		NewHandler(deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec.Code, rec.Body.String()
+	}
+	deps := Deps{Logger: testLogger(t), Checker: health.NewChecker("test")}
+
+	if code, _ := get(deps, "/api/metrics"); code != http.StatusServiceUnavailable {
+		t.Fatalf("without MQTT: %d", code)
+	}
+	if code, body := get(deps, "/api/metrics/history"); code != http.StatusOK || body != `{"count":0,"history":[]}`+"\n" {
+		t.Fatalf("history without poller: %d %s", code, body)
+	}
+
+	deps.MQTT = fakeMQTT{mqtt.Status{Status: mqtt.StateReconnecting}}
+	deps.UptimeKuma = fakeKuma{}
+	if code, body := get(deps, "/api/metrics"); code != http.StatusOK ||
+		body != `{"connected":false,"metrics":{},"mqtt_status":"Offline"}`+"\n" {
+		t.Fatalf("before the first poll: %d %s", code, body)
+	}
+
+	m := uptimekuma.Metrics{Timestamp: "10:11:12", UP: 5, DOWN: 1}
+	deps.MQTT = fakeMQTT{mqtt.Status{Connected: true, Status: mqtt.StateConnected}}
+	deps.UptimeKuma = fakeKuma{latest: &m, history: []uptimekuma.HistoryEntry{{Metrics: m, FullTimestamp: "2026-12-15T10:11:12Z"}}}
+	if code, body := get(deps, "/api/metrics"); code != http.StatusOK ||
+		body != `{"connected":true,"metrics":{"Timestamp":"10:11:12","UP":5,"DOWN":1,"MAINTENANCE":0,"PENDING":0},"mqtt_status":"Online"}`+"\n" {
+		t.Fatalf("with result: %d %s", code, body)
+	}
+	if code, body := get(deps, "/api/metrics/history"); code != http.StatusOK ||
+		body != `{"count":1,"history":[{"Timestamp":"10:11:12","UP":5,"DOWN":1,"MAINTENANCE":0,"PENDING":0,"fullTimestamp":"2026-12-15T10:11:12Z"}]}`+"\n" {
+		t.Fatalf("history: %d %s", code, body)
+	}
+}
 
 func testLogger(t *testing.T) *logging.Logger {
 	t.Helper()

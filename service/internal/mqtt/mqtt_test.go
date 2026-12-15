@@ -214,7 +214,11 @@ func TestClientWithBroker(t *testing.T) {
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "connect", c.Connected)
+	wctx, wcancel := context.WithTimeout(ctx, 15*time.Second)
+	defer wcancel()
+	if !c.WaitConnected(wctx) {
+		t.Fatal("WaitConnected: not connected")
+	}
 	receive(t, status, PayloadOnline)
 	if s := c.Status(); s != (Status{Connected: true, Status: StateConnected}) {
 		t.Fatalf("status %+v", s)
@@ -311,6 +315,11 @@ func TestStartWithoutBroker(t *testing.T) {
 		t.Fatalf("Start must not wait for the broker: %v", err)
 	}
 	waitFor(t, "connect error", func() bool { return c.Status().Status == StateError })
+	wctx, wcancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer wcancel()
+	if c.WaitConnected(wctx) {
+		t.Fatal("WaitConnected must time out without broker")
+	}
 	if s := c.Status(); s.Connected || s.Error == "" {
 		t.Fatalf("status %+v", s)
 	}

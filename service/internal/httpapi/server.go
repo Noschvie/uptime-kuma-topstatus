@@ -15,14 +15,22 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
 
 // Deps are the components the routes read from. A nil component answers
 // 503, as the Node.js routes did before the service was created.
 type Deps struct {
-	Logger  *logging.Logger
-	Checker *health.Checker
-	MQTT    MQTTStatus
+	Logger     *logging.Logger
+	Checker    *health.Checker
+	MQTT       MQTTStatus
+	UptimeKuma UptimeKumaResults
+}
+
+// UptimeKumaResults is the part of the Uptime Kuma poller the routes use.
+type UptimeKumaResults interface {
+	Latest() (uptimekuma.Metrics, bool)
+	History() []uptimekuma.HistoryEntry
 }
 
 // MQTTStatus is the part of the MQTT client the routes use.
@@ -66,6 +74,38 @@ func NewHandler(deps Deps) http.Handler {
 			Success bool `json:"success"`
 			mqtt.Status
 		}{true, deps.MQTT.Status()})
+	})
+
+	// GET /api/metrics: last Uptime Kuma result and MQTT state, as Node.js:
+	// {"metrics": {...} or {}, "mqtt_status": "Online"|"Offline", "connected": bool}
+	mux.HandleFunc("GET /api/metrics", func(w http.ResponseWriter, r *http.Request) {
+		if deps.MQTT == nil {
+			writeJSON(w, logger, http.StatusServiceUnavailable, map[string]any{"error": "MQTT Service nicht verfügbar"})
+			return
+		}
+		var metrics any = struct{}{}
+		if deps.UptimeKuma != nil {
+			if m, ok := deps.UptimeKuma.Latest(); ok {
+				metrics = m
+			}
+		}
+		connected := deps.MQTT.Status().Connected
+		mqttStatus := "Offline"
+		if connected {
+			mqttStatus = "Online"
+		}
+		writeJSON(w, logger, http.StatusOK, map[string]any{
+			"metrics": metrics, "mqtt_status": mqttStatus, "connected": connected,
+		})
+	})
+
+	// GET /api/metrics/history: {"history": [...], "count": n}
+	mux.HandleFunc("GET /api/metrics/history", func(w http.ResponseWriter, r *http.Request) {
+		history := []uptimekuma.HistoryEntry{}
+		if deps.UptimeKuma != nil {
+			history = deps.UptimeKuma.History()
+		}
+		writeJSON(w, logger, http.StatusOK, map[string]any{"history": history, "count": len(history)})
 	})
 
 	return mux
