@@ -22,7 +22,7 @@ The notes below on differences to Node.js are meant for the switch-over.
 | Uptime Kuma poller, `GET /api/metrics`, `GET /api/metrics/history` | done |
 | pfSense collector, `GET /api/pfsense/devices` | done |
 | Tasmota device list, `GET /api/tasmota/*` | done |
-| Viewer: Tasmota view | open |
+| Viewer: Tasmota view | done |
 | WebSocket `GET /ws` (replaces Socket.IO) | done |
 | Embedded React build | dropped, replaced by the viewer of phase 2 ([#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)) |
 | Viewer (templ + htmx): layout, theme, Uptime Kuma view | done |
@@ -196,7 +196,8 @@ Pages are rendered with [templ](https://templ.guide) on the server;
 |---|---|
 | `GET /` | Uptime Kuma view |
 | `GET /pfsense` | pfSense view |
-| `GET /ui/uptime`, `GET /ui/pfsense`, `GET /ui/mqtt` | fragments reloaded by htmx |
+| `GET /tasmota` | Tasmota view; `?sort=name\|version\|hostname\|ip\|uptime&dir=asc\|desc` |
+| `GET /ui/uptime`, `GET /ui/pfsense`, `GET /ui/tasmota`, `GET /ui/mqtt` | fragments reloaded by htmx |
 | `GET /static/…` | CSS, JavaScript (htmx, `viewer.js`), favicons; embedded |
 
 `static/viewer.js` connects to `GET /ws`, shows the connection state and

@@ -27,6 +27,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
 
@@ -45,6 +46,12 @@ type PfsenseDevices interface {
 	Snapshots() []pfsense.Snapshot
 }
 
+// TasmotaDevices is the part of the Tasmota monitor the viewer uses.
+type TasmotaDevices interface {
+	Devices() []tasmota.Device
+	LastUpdate() time.Time
+}
+
 // MQTTStatus is the part of the MQTT client the viewer uses.
 type MQTTStatus interface {
 	Status() mqtt.Status
@@ -58,6 +65,7 @@ type Options struct {
 	UptimeKuma UptimeKuma
 	MQTT       MQTTStatus
 	Pfsense    PfsenseDevices
+	Tasmota    TasmotaDevices
 	// Location of the times shown; default time.Local (TZ).
 	Location *time.Location
 }
@@ -73,7 +81,7 @@ type Viewer struct {
 
 // Routes are the patterns the viewer serves; the HTTP server mounts the
 // viewer on each of them.
-var Routes = []string{"GET /{$}", "GET /pfsense", "GET /ui/", "GET /static/"}
+var Routes = []string{"GET /{$}", "GET /pfsense", "GET /tasmota", "GET /ui/", "GET /static/"}
 
 // timeLayout is the format of the times shown (local time).
 const timeLayout = "02.01.2006, 15:04:05"
@@ -109,6 +117,8 @@ func New(o Options) *Viewer {
 	v.mux.HandleFunc("GET /ui/uptime", v.handleUptimeFragment)
 	v.mux.HandleFunc("GET /pfsense", v.handlePfsensePage)
 	v.mux.HandleFunc("GET /ui/pfsense", v.handlePfsenseFragment)
+	v.mux.HandleFunc("GET /tasmota", v.handleTasmotaPage)
+	v.mux.HandleFunc("GET /ui/tasmota", v.handleTasmotaFragment)
 	v.mux.HandleFunc("GET /ui/mqtt", v.handleMQTTFragment)
 	v.mux.Handle("GET /static/", http.StripPrefix("/static/", v.staticHandler()))
 	return v
@@ -165,6 +175,14 @@ func (v *Viewer) handlePfsensePage(w http.ResponseWriter, r *http.Request) {
 
 func (v *Viewer) handlePfsenseFragment(w http.ResponseWriter, r *http.Request) {
 	v.render(w, r, pfsenseSection(v.pfsenseView()))
+}
+
+func (v *Viewer) handleTasmotaPage(w http.ResponseWriter, r *http.Request) {
+	v.render(w, r, tasmotaPage(v.layoutData("tasmota"), v.tasmotaView(r.URL.Query())))
+}
+
+func (v *Viewer) handleTasmotaFragment(w http.ResponseWriter, r *http.Request) {
+	v.render(w, r, tasmotaSection(v.tasmotaView(r.URL.Query())))
 }
 
 func (v *Viewer) handleMQTTFragment(w http.ResponseWriter, r *http.Request) {

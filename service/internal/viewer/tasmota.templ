@@ -1,0 +1,90 @@
+// SPDX-FileCopyrightText: 2026 Noschvie
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package viewer
+
+templ tasmotaPage(l layoutData, v tasmotaView) {
+	@layout(l, "Tasmota") {
+		@tasmotaSection(v)
+	}
+}
+
+// tasmotaSection is reloaded on every tasmota_devices_update event and
+// every minute (devices drop out after the teleperiod without an event).
+templ tasmotaSection(v tasmotaView) {
+	<section
+		id="tasmota"
+		hx-get={ v.FragmentURL() }
+		hx-trigger="tks:tasmota_devices_update from:body, every 60s"
+		hx-swap="outerHTML"
+	>
+		<div class="card section-header">
+			<div class="section-title">
+				<div>
+					<h2>Tasmota Devices</h2>
+					<p class="subtitle">
+						if v.LastUpdate != "" {
+							Last update: { v.LastUpdate }
+						} else {
+							Waiting for data…
+						}
+					</p>
+				</div>
+				<span class="pill">{ v.CountText() }</span>
+			</div>
+		</div>
+		if !v.Available {
+			<p class="alert" role="status">Tasmota monitor not available</p>
+		}
+		<div class="card table-card">
+			<table class="device-table">
+				<thead>
+					<tr>
+						for _, c := range tasmotaColumns {
+							<th scope="col" class={ templ.KV("numeric", c.Numeric) } aria-sort={ v.AriaSort(c) }>
+								<a
+									href={ templ.SafeURL("/tasmota?" + v.SortLink(c)) }
+									hx-get={ "/ui/tasmota?" + v.SortLink(c) }
+									hx-target="#tasmota"
+									hx-swap="outerHTML"
+									hx-push-url={ "/tasmota?" + v.SortLink(c) }
+								>
+									{ c.Label }
+									if v.Sort == c.Key {
+										if v.Desc {
+											<span aria-hidden="true">▼</span>
+										} else {
+											<span aria-hidden="true">▲</span>
+										}
+									}
+								</a>
+							</th>
+						}
+					</tr>
+				</thead>
+				<tbody>
+					for _, d := range v.Devices {
+						<tr>
+							<td>{ d.DeviceName }</td>
+							<td>{ d.Version }</td>
+							<td>{ d.Hostname }</td>
+							<td>
+								if d.WebUI != "" {
+									<a href={ d.WebUI } target="_blank" rel="noopener noreferrer" title={ "Open the web UI of " + d.Hostname }>{ d.IPAddress }</a>
+								} else {
+									{ d.IPAddress }
+								}
+							</td>
+							<td class="numeric">{ d.Uptime }</td>
+						</tr>
+					}
+					if len(v.Devices) == 0 {
+						<tr>
+							<td colspan="5" class="empty">No Tasmota device has reported within the teleperiod.</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+}

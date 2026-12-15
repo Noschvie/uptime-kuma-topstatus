@@ -194,6 +194,7 @@ func run() int {
 		Tasmota: tasmotaMonitor, WebSocket: hub,
 		Viewer: viewer.New(viewer.Options{
 			Logger: logger, Version: Version, UptimeKuma: kuma, MQTT: mqttClient, Pfsense: pfsenseMonitor,
+			Tasmota: tasmotaMonitor,
 		}),
 	})
 
