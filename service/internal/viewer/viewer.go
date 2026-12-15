@@ -66,6 +66,7 @@ type Options struct {
 	MQTT       MQTTStatus
 	Pfsense    PfsenseDevices
 	Tasmota    TasmotaDevices
+	WAN        WANMonitor
 	// Location of the times shown; default time.Local (TZ).
 	Location *time.Location
 }
@@ -81,7 +82,7 @@ type Viewer struct {
 
 // Routes are the patterns the viewer serves; the HTTP server mounts the
 // viewer on each of them.
-var Routes = []string{"GET /{$}", "GET /pfsense", "GET /tasmota", "GET /ui/", "GET /static/"}
+var Routes = []string{"GET /{$}", "GET /pfsense", "GET /tasmota", "GET /wan", "GET /ui/", "GET /static/"}
 
 // timeLayout is the format of the times shown (local time).
 const timeLayout = "02.01.2006, 15:04:05"
@@ -119,6 +120,8 @@ func New(o Options) *Viewer {
 	v.mux.HandleFunc("GET /ui/pfsense", v.handlePfsenseFragment)
 	v.mux.HandleFunc("GET /tasmota", v.handleTasmotaPage)
 	v.mux.HandleFunc("GET /ui/tasmota", v.handleTasmotaFragment)
+	v.mux.HandleFunc("GET /wan", v.handleWANPage)
+	v.mux.HandleFunc("GET /ui/wan", v.handleWANFragment)
 	v.mux.HandleFunc("GET /ui/mqtt", v.handleMQTTFragment)
 	v.mux.Handle("GET /static/", http.StripPrefix("/static/", v.staticHandler()))
 	return v
@@ -183,6 +186,14 @@ func (v *Viewer) handleTasmotaPage(w http.ResponseWriter, r *http.Request) {
 
 func (v *Viewer) handleTasmotaFragment(w http.ResponseWriter, r *http.Request) {
 	v.render(w, r, tasmotaSection(v.tasmotaView(r.URL.Query())))
+}
+
+func (v *Viewer) handleWANPage(w http.ResponseWriter, r *http.Request) {
+	v.render(w, r, wanPage(v.layoutData("wan"), v.wanView()))
+}
+
+func (v *Viewer) handleWANFragment(w http.ResponseWriter, r *http.Request) {
+	v.render(w, r, wanSection(v.wanView()))
 }
 
 func (v *Viewer) handleMQTTFragment(w http.ResponseWriter, r *http.Request) {

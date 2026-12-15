@@ -16,6 +16,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/wan"
 )
 
 type fakeKuma struct {
@@ -409,4 +410,67 @@ func TestTasmotaEmpty(t *testing.T) {
 	if strings.Contains(body, "not available") {
 		t.Error("monitor reported as not available")
 	}
+}
+
+type fakeWAN struct {
+	s wan.Status
+	h wan.History
+}
+
+func (f fakeWAN) Status() wan.Status      { return f.s }
+func (f fakeWAN) History(int) wan.History { return f.h }
+
+func TestWANPage(t *testing.T) {
+	synced := wan.SyncRecord{ID: 4, Trigger: wan.TriggerIPChange, DetectedAt: "2026-12-15T12:00:00.000Z",
+		PreviousIP: ptr("203.0.113.10"), NewIP: "198.51.100.7", Result: wan.ResultSynchronized,
+		SyncedAt: ptr("2026-12-15T12:03:05.000Z"), DurationSeconds: ptr(185.0)}
+	late := wan.SyncRecord{ID: 2, Trigger: wan.TriggerMismatch, DetectedAt: "2026-12-14T08:00:00.000Z",
+		NewIP: "203.0.113.10", Result: wan.ResultSynchronized, Delayed: true,
+		SyncedAt: ptr("2026-12-14T09:02:00.000Z"), DurationSeconds: ptr(3720.0)}
+	f := fakeWAN{
+		s: wan.Status{
+			Enabled: true, Hostname: "home.duckdns.org", Interface: "wan", PfsenseInstance: "pfsense-main",
+			IntervalSeconds: 300, SyncTimeoutSeconds: 900,
+			CheckedAt: ptr("2026-12-15T12:05:00.000Z"), Sync: wan.SyncSynchronized,
+			SyncMessage: "DNS record matches the public IP", SyncSince: ptr("2026-12-15T12:03:05.000Z"),
+			PfsenseWAN: wan.Source{Status: wan.SourceOnline, IP: ptr("192.168.8.2")},
+			PublicIP:   wan.Source{Status: wan.SourceOnline, IP: ptr("198.51.100.7"), LastChange: ptr("2026-12-15T12:00:00.000Z")},
+			DNS: wan.Source{Status: wan.SourceUnavailable, IP: ptr("198.51.100.7"), Server: "ns1.duckdns.org:53",
+				LastError: ptr("DNS lookup of home.duckdns.org failed: <timeout>")},
+			LastChange: &synced, LastSync: &synced,
+		},
+		h: wan.History{
+			Records: []wan.SyncRecord{synced, late},
+			Events: []wan.Event{{ID: 5, Time: "2026-12-15T12:03:05.000Z", Type: wan.EventSyncCompleted,
+				Message: "DNS record of home.duckdns.org shows 198.51.100.7 after 3m 5s"}},
+		},
+	}
+	res, body := get(t, New(Options{WAN: f, Location: vienna}), "/wan")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	mustContain(t, body,
+		"<title>WAN / DDNS · Uptime Kuma Topstatus</title>",
+		`<a href="/wan" class="tab active" aria-current="page">WAN / DDNS</a>`,
+		`hx-trigger="tks:wan_status_update from:body"`,
+		"home.duckdns.org · last check: 15.12.2026, 13:05:00",
+		"Synchronized",
+		"pfsense-main · interface wan",
+		"A record of home.duckdns.org · ns1.duckdns.org:53",
+		`<p class="wan-ip">192.168.8.2</p>`,
+		"DNS lookup of home.duckdns.org failed: &lt;timeout&gt;",
+		"3m 5s", "1h 2m", "Synchronized late", "Mismatch",
+		"Checked every 5 min (every minute while pending) · delayed after 15 min",
+		"Sync completed",
+	)
+}
+
+func TestWANDisabled(t *testing.T) {
+	_, body := get(t, New(Options{}), "/ui/wan")
+	mustContain(t, body, "WAN monitor not available")
+	_, body = get(t, New(Options{WAN: fakeWAN{}}), "/ui/wan")
+	mustContain(t, body, "Set DDNS_HOSTNAME")
+	_, body = get(t, New(Options{WAN: fakeWAN{s: wan.Status{Enabled: true, Hostname: "x.duckdns.org",
+		Sync: wan.SyncUnknown, PfsenseWAN: wan.Source{Status: wan.SourceDisabled}}}}), "/ui/wan")
+	mustContain(t, body, "Set WAN_PFSENSE_INSTANCE", "No public IP change recorded yet.", "No events yet.", "Not checked yet")
 }

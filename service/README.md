@@ -29,7 +29,8 @@ The notes below on differences to Node.js are meant for the switch-over.
 | Viewer: pfSense view | done |
 | Remove React, Vite and the Node.js backend | done |
 | WAN and DDNS monitoring: backend, `GET /api/wan/*` ([#3](https://github.com/Noschvie/uptime-kuma-topstatus/issues/3)) | done |
-| WAN and DDNS monitoring: view, notifications | open |
+| WAN and DDNS monitoring: view `/wan` | done |
+| WAN and DDNS monitoring: notifications (MQTT events) | open |
 
 ## Layout
 
@@ -256,7 +257,8 @@ Pages are rendered with [templ](https://templ.guide) on the server;
 | `GET /` | Uptime Kuma view |
 | `GET /pfsense` | pfSense view |
 | `GET /tasmota` | Tasmota view; `?sort=name\|version\|hostname\|ip\|uptime&dir=asc\|desc` |
-| `GET /ui/uptime`, `GET /ui/pfsense`, `GET /ui/tasmota`, `GET /ui/mqtt` | fragments reloaded by htmx |
+| `GET /wan` | WAN / DDNS view: sync state, the three addresses, last change and synchronization, the last 20 sync records and events |
+| `GET /ui/uptime`, `GET /ui/pfsense`, `GET /ui/tasmota`, `GET /ui/wan`, `GET /ui/mqtt` | fragments reloaded by htmx |
 | `GET /static/…` | CSS, JavaScript (htmx, `viewer.js`), favicons; embedded |
 
 `static/viewer.js` connects to `GET /ws`, shows the connection state and

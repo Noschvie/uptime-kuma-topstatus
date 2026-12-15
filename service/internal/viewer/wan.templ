@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: 2026 Noschvie
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package viewer
+
+templ wanPage(l layoutData, v wanView) {
+	@layout(l, "WAN / DDNS") {
+		@wanSection(v)
+	}
+}
+
+// wanSection is reloaded on every wan_status_update event.
+templ wanSection(v wanView) {
+	<section
+		id="wan"
+		hx-get="/ui/wan"
+		hx-trigger="tks:wan_status_update from:body"
+		hx-swap="outerHTML"
+	>
+		<div class="card section-header">
+			<div class="section-title">
+				<div>
+					<h2>WAN / Dynamic DNS</h2>
+					<p class="subtitle">
+						if v.Enabled {
+							{ v.Hostname } · last check: { v.CheckedAt }
+						} else {
+							Public IP and Dynamic DNS synchronization
+						}
+					</p>
+				</div>
+				if v.Enabled {
+					@statusPill(v.Sync, v.SyncLabel)
+				}
+			</div>
+			if v.Enabled && v.SyncMessage != "" {
+				<p class="wan-sync-message">
+					{ v.SyncMessage }
+					if v.SyncSince != "" {
+						<span>· since { v.SyncSince }</span>
+					}
+				</p>
+			}
+		</div>
+		if !v.Available {
+			<p class="alert" role="status">WAN monitor not available</p>
+		} else if !v.Enabled {
+			<p class="notice">WAN and Dynamic DNS monitoring is disabled. Set DDNS_HOSTNAME (and optionally WAN_PFSENSE_INSTANCE) to enable it.</p>
+		} else {
+			<div class="device-list wan-sources">
+				for _, s := range v.Sources {
+					@wanSourceCard(s)
+				}
+			</div>
+			<div class="card">
+				<div class="metrics">
+					for _, m := range v.Summary {
+						<div class="metric">
+							<span>{ m.Label }</span>
+							<strong class="wan-value">{ m.Value }</strong>
+						</div>
+					}
+				</div>
+				<p class="package-time">{ v.Settings }</p>
+			</div>
+			<div class="card table-card">
+				<h3 class="table-title">IP changes and synchronizations</h3>
+				<table class="device-table">
+					<thead>
+						<tr>
+							<th scope="col">Detected</th>
+							<th scope="col">Trigger</th>
+							<th scope="col">Previous IP</th>
+							<th scope="col">New IP</th>
+							<th scope="col">Result</th>
+							<th scope="col">DNS updated</th>
+							<th scope="col" class="numeric">Duration</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, r := range v.Records {
+							<tr>
+								<td>{ r.DetectedAt }</td>
+								<td>{ r.Trigger }</td>
+								<td class="mono">{ r.PreviousIP }</td>
+								<td class="mono">{ r.NewIP }</td>
+								<td><span class={ "pill", r.Result }>{ r.ResultText }</span></td>
+								<td>{ r.SyncedAt }</td>
+								<td class="numeric">{ r.Duration }</td>
+							</tr>
+						}
+						if len(v.Records) == 0 {
+							<tr>
+								<td colspan="7" class="empty">No public IP change recorded yet.</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+			<div class="card table-card">
+				<h3 class="table-title">Events</h3>
+				<table class="device-table">
+					<thead>
+						<tr>
+							<th scope="col">Time</th>
+							<th scope="col">Event</th>
+							<th scope="col">Details</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, e := range v.Events {
+							<tr>
+								<td>{ e.Time }</td>
+								<td><span class={ "pill", e.Kind }>{ e.Label }</span></td>
+								<td>{ e.Message }</td>
+							</tr>
+						}
+						if len(v.Events) == 0 {
+							<tr>
+								<td colspan="3" class="empty">No events yet.</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
+
+templ wanSourceCard(s wanSourceView) {
+	<article class="card device">
+		<header class="device-header">
+			<div>
+				<h3>{ s.Label }</h3>
+				<p class="subtitle">{ s.Detail }</p>
+			</div>
+			@statusPill(s.Status, s.StatusLabel)
+		</header>
+		<p class="wan-ip">{ s.IP }</p>
+		if s.Error != "" {
+			<p class="alert">{ s.Error }</p>
+		}
+		<footer class="device-footer">
+			<div>Last success: { s.LastSuccess }</div>
+			<div>Last change: { s.LastChange }</div>
+		</footer>
+	</article>
+}

@@ -49,6 +49,7 @@ templ layout(l layoutData, title string) {
 					@tab("/", "Uptime Kuma", l.Active == "uptime")
 					@tab("/pfsense", "pfSense", l.Active == "pfsense")
 					@tab("/tasmota", "Tasmota", l.Active == "tasmota")
+					@tab("/wan", "WAN / DDNS", l.Active == "wan")
 				</nav>
 				<main>
 					{ children... }
