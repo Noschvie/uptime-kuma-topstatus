@@ -16,6 +16,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/viewer"
 )
@@ -28,6 +29,7 @@ type Deps struct {
 	MQTT       MQTTStatus
 	UptimeKuma UptimeKumaResults
 	Pfsense    PfsenseDevices
+	Tasmota    TasmotaDevices
 	// WebSocket serves GET /ws (live events for the web GUI).
 	WebSocket http.Handler
 	// Viewer serves the web GUI on viewer.Routes.
@@ -38,6 +40,12 @@ type Deps struct {
 type PfsenseDevices interface {
 	Enabled() bool
 	Snapshots() []pfsense.Snapshot
+}
+
+// TasmotaDevices is the part of the Tasmota monitor the routes use.
+type TasmotaDevices interface {
+	Devices() []tasmota.Device
+	Device(hostname string) (tasmota.Device, bool)
 }
 
 // UptimeKumaResults is the part of the Uptime Kuma poller the routes use.
@@ -148,6 +156,52 @@ func NewHandler(deps Deps) http.Handler {
 			"devices":   devices,
 			"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
 		})
+	})
+
+	// GET /api/tasmota/devices: {"success", "count", "devices", "timestamp"}
+	mux.HandleFunc("GET /api/tasmota/devices", func(w http.ResponseWriter, r *http.Request) {
+		if deps.Tasmota == nil {
+			writeJSON(w, logger, http.StatusServiceUnavailable, map[string]any{
+				"success": false, "error": "Tasmota Monitor not ready", "devices": []tasmota.Device{},
+			})
+			return
+		}
+		devices := deps.Tasmota.Devices()
+		writeJSON(w, logger, http.StatusOK, map[string]any{
+			"success":   true,
+			"count":     len(devices),
+			"devices":   devices,
+			"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+		})
+	})
+
+	// GET /api/tasmota/status: {"success", "connected", "deviceCount", "mqtt"}
+	mux.HandleFunc("GET /api/tasmota/status", func(w http.ResponseWriter, r *http.Request) {
+		status := mqtt.Status{Status: mqtt.StateDisconnected}
+		if deps.MQTT != nil {
+			status = deps.MQTT.Status()
+		}
+		count := 0
+		if deps.Tasmota != nil {
+			count = len(deps.Tasmota.Devices())
+		}
+		writeJSON(w, logger, http.StatusOK, map[string]any{
+			"success": true, "connected": status.Connected, "deviceCount": count, "mqtt": status,
+		})
+	})
+
+	// GET /api/tasmota/device/{hostname}: {"success", "device"}, 404 if not listed
+	mux.HandleFunc("GET /api/tasmota/device/{hostname}", func(w http.ResponseWriter, r *http.Request) {
+		if deps.Tasmota == nil {
+			writeJSON(w, logger, http.StatusServiceUnavailable, map[string]any{"success": false, "error": "Tasmota Monitor not ready"})
+			return
+		}
+		device, ok := deps.Tasmota.Device(r.PathValue("hostname"))
+		if !ok {
+			writeJSON(w, logger, http.StatusNotFound, map[string]any{"success": false, "error": "Device not found"})
+			return
+		}
+		writeJSON(w, logger, http.StatusOK, map[string]any{"success": true, "device": device})
 	})
 
 	return mux

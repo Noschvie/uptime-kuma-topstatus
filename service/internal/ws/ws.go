@@ -34,6 +34,7 @@ const (
 	TypeMetricsHistory       = "metrics_history"
 	TypeMQTTStatus           = "mqtt_status"
 	TypePfsenseDevicesUpdate = "pfsense_devices_update"
+	TypeTasmotaDevicesUpdate = "tasmota_devices_update"
 )
 
 // Message is one event.

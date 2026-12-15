@@ -1,12 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Noschvie
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Command uptime-kuma-topstatus is the Go service of Uptime Kuma Topstatus.
-// Phase 1 (issue #4) so far: configuration, logging, the MQTT connection,
-// the Uptime Kuma poller, the pfSense collector, the REST API, the
-// WebSocket (GET /ws) and the graceful shutdown. The Tasmota monitor is
-// deferred. Phase 2 (issue #5): the web GUI as templ + htmx viewer with the
-// Uptime Kuma and pfSense views.
+// Command uptime-kuma-topstatus is the Go service of Uptime Kuma Topstatus:
+// configuration, logging, the MQTT connection, the Uptime Kuma poller, the
+// pfSense collector, the Tasmota device list, the REST API, the WebSocket
+// (GET /ws), the web GUI (templ + htmx) and the graceful shutdown.
 package main
 
 import (
@@ -27,6 +25,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/viewer"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/ws"
@@ -104,6 +103,7 @@ func run() int {
 	// gets the current state; the components below broadcast their changes.
 	var mqttClient *mqtt.Client
 	var kuma *uptimekuma.Poller
+	var tasmotaMonitor *tasmota.Monitor
 	hub := ws.NewHub(ws.Options{
 		Logger: logger,
 		Initial: func() []ws.Message {
@@ -116,6 +116,7 @@ func run() int {
 			}
 			msgs = append(msgs,
 				ws.Message{Type: ws.TypePfsenseDevicesUpdate, Data: pfsenseUpdate(pfsenseMonitor.Snapshots())},
+				ws.Message{Type: ws.TypeTasmotaDevicesUpdate, Data: tasmotaUpdate(tasmotaMonitor.Devices())},
 				ws.Message{Type: ws.TypeMQTTStatus, Data: mqttClient.Status()})
 			return msgs
 		},
@@ -164,6 +165,22 @@ func run() int {
 		kuma.Run(pollCtx)
 	}()
 
+	// Tasmota devices report via MQTT; the subscriptions are sent with
+	// every connect.
+	tasmotaMonitor = tasmota.New(tasmota.Options{
+		Config: cfg.Tasmota,
+		MQTT:   mqttClient,
+		Logger: logger,
+		OnUpdate: func(devices []tasmota.Device) {
+			hub.Broadcast(ws.TypeTasmotaDevicesUpdate, tasmotaUpdate(devices))
+		},
+	})
+	if err := tasmotaMonitor.Start(pollCtx); err != nil {
+		logger.Error("failed to start the Tasmota monitor", logging.Any("error", err))
+		stopPolling()
+		return 1
+	}
+
 	pfsenseDone := make(chan struct{})
 	go func() {
 		defer close(pfsenseDone)
@@ -174,7 +191,7 @@ func run() int {
 
 	httpServer := httpapi.NewServer(cfg, httpapi.Deps{
 		Logger: logger, Checker: checker, MQTT: mqttClient, UptimeKuma: kuma, Pfsense: pfsenseMonitor,
-		WebSocket: hub,
+		Tasmota: tasmotaMonitor, WebSocket: hub,
 		Viewer: viewer.New(viewer.Options{
 			Logger: logger, Version: Version, UptimeKuma: kuma, MQTT: mqttClient, Pfsense: pfsenseMonitor,
 		}),
@@ -205,6 +222,7 @@ func run() int {
 	stopPolling()
 	<-pollDone
 	<-pfsenseDone
+	tasmotaMonitor.Close()
 
 	// Shutdown does not close WebSocket connections
 	hub.Close()
@@ -225,6 +243,15 @@ func run() int {
 func pfsenseUpdate(devices []pfsense.Snapshot) map[string]any {
 	return map[string]any{
 		"devices":   devices,
+		"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+	}
+}
+
+// tasmotaUpdate is the data of tasmota_devices_update, as in Node.js.
+func tasmotaUpdate(devices []tasmota.Device) map[string]any {
+	return map[string]any{
+		"devices":   devices,
+		"count":     len(devices),
 		"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
 	}
 }
