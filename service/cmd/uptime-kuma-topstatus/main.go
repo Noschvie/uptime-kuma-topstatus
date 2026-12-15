@@ -5,7 +5,8 @@
 // Phase 1 (issue #4) so far: configuration, logging, the MQTT connection,
 // the Uptime Kuma poller, the pfSense collector, the REST API, the
 // WebSocket (GET /ws) and the graceful shutdown. The Tasmota monitor is
-// deferred; the web GUI follows as templ + htmx viewer (issue #5).
+// deferred. Phase 2 (issue #5): the web GUI as templ + htmx viewer, so far
+// the Uptime Kuma view.
 package main
 
 import (
@@ -27,6 +28,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/viewer"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/ws"
 )
 
@@ -173,6 +175,9 @@ func run() int {
 	httpServer := httpapi.NewServer(cfg, httpapi.Deps{
 		Logger: logger, Checker: checker, MQTT: mqttClient, UptimeKuma: kuma, Pfsense: pfsenseMonitor,
 		WebSocket: hub,
+		Viewer: viewer.New(viewer.Options{
+			Logger: logger, Version: Version, UptimeKuma: kuma, MQTT: mqttClient,
+		}),
 	})
 
 	serverErr := make(chan error, 1)

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Noschvie
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Package httpapi is the HTTP server: REST API under /api, later the
-// WebSocket endpoint and the embedded frontend.
+// Package httpapi is the HTTP server: REST API under /api, the WebSocket
+// endpoint and the web GUI (package viewer).
 package httpapi
 
 import (
@@ -17,6 +17,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/viewer"
 )
 
 // Deps are the components the routes read from. A nil component answers
@@ -29,6 +30,8 @@ type Deps struct {
 	Pfsense    PfsenseDevices
 	// WebSocket serves GET /ws (live events for the web GUI).
 	WebSocket http.Handler
+	// Viewer serves the web GUI on viewer.Routes.
+	Viewer http.Handler
 }
 
 // PfsenseDevices is the part of the pfSense monitor the routes use.
@@ -120,6 +123,11 @@ func NewHandler(deps Deps) http.Handler {
 
 	if deps.WebSocket != nil {
 		mux.Handle("GET /ws", deps.WebSocket)
+	}
+	if deps.Viewer != nil {
+		for _, pattern := range viewer.Routes {
+			mux.Handle(pattern, deps.Viewer)
+		}
 	}
 
 	// GET /api/pfsense/devices: {"success", "enabled", "devices", "timestamp"}
