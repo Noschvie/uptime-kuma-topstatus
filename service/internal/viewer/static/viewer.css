@@ -26,6 +26,9 @@
     --badge-mqtt-text: #1d4ed8;
     --alert-bg: #fef3c7;
     --alert-text: #92400e;
+    --danger-bg: #fee2e2;
+    --danger-text: #b91c1c;
+    --tile: #f9fafb;
     --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
     --up: #10b981;
     --up-dark: #059669;
@@ -58,6 +61,9 @@
         --badge-mqtt-text: #bfdbfe;
         --alert-bg: #78350f;
         --alert-text: #fde68a;
+    --danger-bg: #7f1d1d;
+    --danger-text: #fecaca;
+    --tile: #111827;
         --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
         color-scheme: dark;
     }
@@ -81,6 +87,9 @@
     --badge-mqtt-text: #bfdbfe;
     --alert-bg: #78350f;
     --alert-text: #fde68a;
+    --danger-bg: #7f1d1d;
+    --danger-text: #fecaca;
+    --tile: #111827;
     --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
 }
@@ -91,10 +100,13 @@
     padding: 0;
 }
 
+html {
+    min-height: 100%;
+    background: var(--bg);
+}
+
 body {
     min-height: 100vh;
-    background: var(--bg);
-    background-attachment: fixed;
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -391,6 +403,152 @@ h2 {
 .status-card.maintenance .status-percent { color: var(--maintenance); }
 .status-card.pending .status-percent { color: var(--pending); }
 
+/* pfSense */
+.section-header h2 {
+    margin-bottom: 0.25rem;
+}
+
+.notice {
+    color: var(--muted);
+    font-size: 0.875rem;
+    margin-bottom: 0.75rem;
+}
+
+.notice.stale {
+    color: var(--alert-text);
+}
+
+.device-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.device-list .card {
+    margin-bottom: 0;
+}
+
+.device-header,
+.packages-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+h3 {
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+h4 {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--badge-off-bg);
+    color: var(--badge-off-text);
+}
+
+.pill .dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.pill.online {
+    background: var(--badge-ws-bg);
+    color: var(--badge-ws-text);
+}
+
+.pill.unavailable {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.metrics,
+.package-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.metric,
+.package-summary div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.5rem;
+    background: var(--tile);
+}
+
+.metric span,
+.package-summary span {
+    font-size: 0.75rem;
+    color: var(--faint);
+}
+
+.metric strong,
+.package-summary strong {
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.system-info {
+    grid-column: 1 / -1;
+    font-size: 0.75rem;
+    color: var(--faint);
+}
+
+.packages {
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.package-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin-bottom: 0.75rem;
+}
+
+.package-list li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    background: var(--tile);
+    font-size: 0.875rem;
+}
+
+.package-list span {
+    color: var(--muted);
+}
+
+.package-time,
+.device-footer {
+    font-size: 0.75rem;
+    color: var(--faint);
+}
+
 .footer {
     margin: 1rem 0;
     text-align: center;
@@ -400,6 +558,8 @@ h2 {
 
 @media (min-width: 640px) {
     .card { padding: 1.5rem; margin-bottom: 2rem; }
+    .device-list { gap: 1.5rem; margin-bottom: 2rem; }
+    h3 { font-size: 1.25rem; }
     .brand { gap: 1rem; }
     .brand-icon { width: 2.5rem; height: 2.5rem; }
     h1 { font-size: 1.875rem; }

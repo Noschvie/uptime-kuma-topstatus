@@ -47,6 +47,7 @@ templ layout(l layoutData, title string) {
 				</header>
 				<nav class="tabs" aria-label="Views">
 					@tab("/", "Uptime Kuma", l.Active == "uptime")
+					@tab("/pfsense", "pfSense", l.Active == "pfsense")
 				</nav>
 				<main>
 					{ children... }

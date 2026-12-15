@@ -26,6 +26,7 @@ import (
 
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
 
@@ -36,6 +37,12 @@ var embedded embed.FS
 type UptimeKuma interface {
 	Latest() (uptimekuma.Metrics, bool)
 	State() (lastSuccess time.Time, lastError string)
+}
+
+// PfsenseDevices is the part of the pfSense monitor the viewer uses.
+type PfsenseDevices interface {
+	Enabled() bool
+	Snapshots() []pfsense.Snapshot
 }
 
 // MQTTStatus is the part of the MQTT client the viewer uses.
@@ -50,6 +57,7 @@ type Options struct {
 	Version    string
 	UptimeKuma UptimeKuma
 	MQTT       MQTTStatus
+	Pfsense    PfsenseDevices
 	// Location of the times shown; default time.Local (TZ).
 	Location *time.Location
 }
@@ -65,7 +73,10 @@ type Viewer struct {
 
 // Routes are the patterns the viewer serves; the HTTP server mounts the
 // viewer on each of them.
-var Routes = []string{"GET /{$}", "GET /ui/", "GET /static/"}
+var Routes = []string{"GET /{$}", "GET /pfsense", "GET /ui/", "GET /static/"}
+
+// timeLayout is the format of the times shown (local time).
+const timeLayout = "02.01.2006, 15:04:05"
 
 // New returns the viewer.
 func New(o Options) *Viewer {
@@ -96,6 +107,8 @@ func New(o Options) *Viewer {
 	v.mux = http.NewServeMux()
 	v.mux.HandleFunc("GET /{$}", v.handleUptimePage)
 	v.mux.HandleFunc("GET /ui/uptime", v.handleUptimeFragment)
+	v.mux.HandleFunc("GET /pfsense", v.handlePfsensePage)
+	v.mux.HandleFunc("GET /ui/pfsense", v.handlePfsenseFragment)
 	v.mux.HandleFunc("GET /ui/mqtt", v.handleMQTTFragment)
 	v.mux.Handle("GET /static/", http.StripPrefix("/static/", v.staticHandler()))
 	return v
@@ -146,6 +159,14 @@ func (v *Viewer) handleUptimeFragment(w http.ResponseWriter, r *http.Request) {
 	v.render(w, r, uptimeSection(v.uptimeView()))
 }
 
+func (v *Viewer) handlePfsensePage(w http.ResponseWriter, r *http.Request) {
+	v.render(w, r, pfsensePage(v.layoutData("pfsense"), v.pfsenseView()))
+}
+
+func (v *Viewer) handlePfsenseFragment(w http.ResponseWriter, r *http.Request) {
+	v.render(w, r, pfsenseSection(v.pfsenseView()))
+}
+
 func (v *Viewer) handleMQTTFragment(w http.ResponseWriter, r *http.Request) {
 	v.render(w, r, mqttBadge(v.mqttView()))
 }
@@ -175,7 +196,7 @@ func (v *Viewer) uptimeView() uptimeView {
 	lastSuccess, lastError := v.o.UptimeKuma.State()
 	uv := uptimeView{HasData: ok, Metrics: m, LastError: lastError}
 	if !lastSuccess.IsZero() {
-		uv.LastUpdate = lastSuccess.In(v.o.Location).Format("02.01.2006, 15:04:05")
+		uv.LastUpdate = lastSuccess.In(v.o.Location).Format(timeLayout)
 	}
 	return uv
 }
