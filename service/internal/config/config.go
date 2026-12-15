@@ -140,6 +140,9 @@ func Load() (*Config, error) {
 			BroadcastThrottle: time.Duration(v.nonNegative("TASMOTA_BROADCAST_THROTTLE_MS", 2000)) * time.Millisecond,
 		},
 	}
+	if v.err == nil && cfg.MQTT.Keepalive > 65535 {
+		v.fail("MQTT_KEEPALIVE must be <= 65535, got: %d", cfg.MQTT.Keepalive)
+	}
 	if v.err != nil {
 		return nil, v.err
 	}
