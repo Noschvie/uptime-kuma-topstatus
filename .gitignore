@@ -175,9 +175,6 @@ _book
 .DS_Store
 Thumbs.db
 
-# Aber nicht das gesamte Verzeichnis ignorieren
-!topstatus/frontend/static/js/
-!topstatus/frontend/static/js/.gitkeep
 # Go build output (service/)
 service/uptime-kuma-topstatus
 *.exe

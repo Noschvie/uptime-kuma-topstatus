@@ -19,18 +19,20 @@ Unreleased
 - **GitHub workflows from phylax-syslog-service**: *Test* (Go: `go mod tidy -diff`, gofmt, vet, `go test -race`, image build; Node.js: tests and frontend build), *Docker Build & Push* for both images, *Create Release* with date versions `vYYYY.MM.DD` (updates CHANGELOG.md, merges development into main, tags and starts the image builds), *Cleanup GHCR Images*, Dependabot for npm, Go modules, Docker base images and actions, and a pull request template.
 
 ### Changed
+- **Docker image and Compose use the Go service** (#5): `ghcr.io/noschvie/uptime-kuma-topstatus` is now built from `service/` (linux/amd64 and linux/arm64, distroless) and also published as `uptime-kuma-topstatus-service`; `docker-compose.yml` builds `./service` and checks the health with the binary instead of curl. The volumes stay the same.
 - *Docker Build & Push* replaces *Build and Push Uptime Kuma Topstatus*: images are also built for `feature/**` branches and pull requests (without push), release tags use the date version (`v2026.12.15` → `2026.12.15`), SHA tags are `sha-<sha>`.
 - Show pfSense package update counts, affected versions, and the last successful check in the dashboard, including an explicit warning for stale results.
 - Monitor installed pfSense packages and available updates via the read-only REST API, exposing versions, counts, and the last successful check through the device API and Socket.IO.
 - Report package polling failures independently of system metrics while retaining the last successful result.
 - Check npm production and development dependencies for known vulnerabilities on pushes, pull requests, and a weekly schedule.
 
+### Removed
+- **Node.js implementation** (#5): the Go service in `service/` replaces the Express backend, Socket.IO and the React/Vite frontend (`backend/`, `frontend/`, `tests/`, `package.json`, `vite.config.js`, the root `Dockerfile`, the npm workflow and Dependabot entry, `docs/STYLING-STRATEGY.md`). The Tasmota monitor and `/api/tasmota/*` are not continued (partly covered by TasmoFleet). When switching over: the Last Will payloads are `Online` / `Offline` instead of lower case (adjust Home Assistant `payload_on` / `payload_off`), and a self-signed pfSense certificate needs `caCertPath` or `tlsInsecureSkipVerify` / `PFSENSE_TLS_INSECURE=true`.
+- Leftovers of the former Flask implementation (#4): `USE_PRODUCTION_SERVER` and `FLASK_SECRET_KEY` (in `.env.example`, README and the unused Node.js config field), the unused template `frontend/templates/index.html` with `frontend/static/js/socket.io.min.js` and the `scripts/download-libs.*` scripts that downloaded it, and the outdated guides `docs/FAVICON-SETUP.md` and `docs/LOG-PERMISSION-FIX.md`. The README describes the Node.js project structure and npm commands instead of Python.
+
 Example entry
 -------------
 ```markdown
-### Removed
-- Leftovers of the former Flask implementation (#4): `USE_PRODUCTION_SERVER` and `FLASK_SECRET_KEY` (in `.env.example`, README and the unused Node.js config field), the unused template `frontend/templates/index.html` with `frontend/static/js/socket.io.min.js` and the `scripts/download-libs.*` scripts that downloaded it, and the outdated guides `docs/FAVICON-SETUP.md` and `docs/LOG-PERMISSION-FIX.md`. The README describes the Node.js project structure and npm commands instead of Python.
-
 ### Fixed
 - Prevent crash when X is missing on startup (PR #123)
 ```
