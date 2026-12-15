@@ -15,6 +15,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
 
@@ -25,6 +26,13 @@ type Deps struct {
 	Checker    *health.Checker
 	MQTT       MQTTStatus
 	UptimeKuma UptimeKumaResults
+	Pfsense    PfsenseDevices
+}
+
+// PfsenseDevices is the part of the pfSense monitor the routes use.
+type PfsenseDevices interface {
+	Enabled() bool
+	Snapshots() []pfsense.Snapshot
 }
 
 // UptimeKumaResults is the part of the Uptime Kuma poller the routes use.
@@ -106,6 +114,26 @@ func NewHandler(deps Deps) http.Handler {
 			history = deps.UptimeKuma.History()
 		}
 		writeJSON(w, logger, http.StatusOK, map[string]any{"history": history, "count": len(history)})
+	})
+
+	// GET /api/pfsense/devices: {"success", "enabled", "devices", "timestamp"}
+	mux.HandleFunc("GET /api/pfsense/devices", func(w http.ResponseWriter, r *http.Request) {
+		if deps.Pfsense == nil {
+			writeJSON(w, logger, http.StatusServiceUnavailable, map[string]any{
+				"success": false, "error": "pfSense collector not ready", "devices": []pfsense.Snapshot{},
+			})
+			return
+		}
+		devices := deps.Pfsense.Snapshots()
+		if devices == nil {
+			devices = []pfsense.Snapshot{}
+		}
+		writeJSON(w, logger, http.StatusOK, map[string]any{
+			"success":   true,
+			"enabled":   deps.Pfsense.Enabled(),
+			"devices":   devices,
+			"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+		})
 	})
 
 	return mux
