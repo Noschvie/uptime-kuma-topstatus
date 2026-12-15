@@ -3,6 +3,7 @@ module github.com/noschvie/uptime-kuma-topstatus
 go 1.26.0
 
 require (
+	github.com/coder/websocket v1.8.16
 	github.com/eclipse/paho.golang v0.24.0
 	github.com/mochi-mqtt/server/v2 v2.7.9
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
