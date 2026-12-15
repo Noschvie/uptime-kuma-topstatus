@@ -27,6 +27,8 @@ type Deps struct {
 	MQTT       MQTTStatus
 	UptimeKuma UptimeKumaResults
 	Pfsense    PfsenseDevices
+	// WebSocket serves GET /ws (live events for the web GUI).
+	WebSocket http.Handler
 }
 
 // PfsenseDevices is the part of the pfSense monitor the routes use.
@@ -115,6 +117,10 @@ func NewHandler(deps Deps) http.Handler {
 		}
 		writeJSON(w, logger, http.StatusOK, map[string]any{"history": history, "count": len(history)})
 	})
+
+	if deps.WebSocket != nil {
+		mux.Handle("GET /ws", deps.WebSocket)
+	}
 
 	// GET /api/pfsense/devices: {"success", "enabled", "devices", "timestamp"}
 	mux.HandleFunc("GET /api/pfsense/devices", func(w http.ResponseWriter, r *http.Request) {

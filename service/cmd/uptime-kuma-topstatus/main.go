@@ -3,8 +3,9 @@
 
 // Command uptime-kuma-topstatus is the Go service of Uptime Kuma Topstatus.
 // Phase 1 (issue #4) so far: configuration, logging, the MQTT connection,
-// the Uptime Kuma poller, the pfSense collector, the REST API and the
-// graceful shutdown. The Tasmota monitor is deferred.
+// the Uptime Kuma poller, the pfSense collector, the REST API, the
+// WebSocket (GET /ws) and the graceful shutdown. The Tasmota monitor is
+// deferred; the web GUI follows as templ + htmx viewer (issue #5).
 package main
 
 import (
@@ -26,6 +27,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/ws"
 )
 
 // Version is set at build time via -ldflags
@@ -90,13 +92,41 @@ func run() int {
 
 	checker := health.NewChecker(Version)
 
+	pfsenseMonitor, err := pfsense.NewMonitor(cfg.Pfsense, logger)
+	if err != nil {
+		logger.Error("invalid pfSense configuration", logging.Any("error", err))
+		return 1
+	}
+
+	// The WebSocket hub (GET /ws) replaces Socket.IO. A new client first
+	// gets the current state; the components below broadcast their changes.
+	var mqttClient *mqtt.Client
+	var kuma *uptimekuma.Poller
+	hub := ws.NewHub(ws.Options{
+		Logger: logger,
+		Initial: func() []ws.Message {
+			var msgs []ws.Message
+			if m, ok := kuma.Latest(); ok {
+				msgs = append(msgs, ws.Message{Type: ws.TypeMetricsUpdate, Data: m})
+			}
+			if history := kuma.History(); len(history) > 0 {
+				msgs = append(msgs, ws.Message{Type: ws.TypeMetricsHistory, Data: map[string]any{"history": history}})
+			}
+			msgs = append(msgs,
+				ws.Message{Type: ws.TypePfsenseDevicesUpdate, Data: pfsenseUpdate(pfsenseMonitor.Snapshots())},
+				ws.Message{Type: ws.TypeMQTTStatus, Data: mqttClient.Status()})
+			return msgs
+		},
+	})
+
 	// MQTT connects in the background and retries; the service starts also
 	// while the broker is unreachable (/api/health reports it).
-	mqttClient, err := mqtt.New(mqtt.Options{
+	mqttClient, err = mqtt.New(mqtt.Options{
 		Config: cfg.MQTT,
 		Logger: logger,
 		OnStatus: func(s mqtt.Status) {
 			logger.Debug("MQTT status changed", logging.Any("status", s.Status))
+			hub.Broadcast(ws.TypeMQTTStatus, s)
 		},
 	})
 	if err != nil {
@@ -112,12 +142,13 @@ func run() int {
 		return 1
 	}
 
-	kuma := uptimekuma.New(uptimekuma.Options{
-		Config: cfg.UptimeKuma,
-		Topic:  cfg.MQTT.Topic,
-		QoS:    cfg.MQTT.QoS,
-		MQTT:   mqttClient,
-		Logger: logger,
+	kuma = uptimekuma.New(uptimekuma.Options{
+		Config:   cfg.UptimeKuma,
+		Topic:    cfg.MQTT.Topic,
+		QoS:      cfg.MQTT.QoS,
+		MQTT:     mqttClient,
+		Logger:   logger,
+		OnUpdate: func(m uptimekuma.Metrics) { hub.Broadcast(ws.TypeMetricsUpdate, m) },
 	})
 	pollCtx, stopPolling := context.WithCancel(context.Background())
 	pollDone := make(chan struct{})
@@ -131,22 +162,17 @@ func run() int {
 		kuma.Run(pollCtx)
 	}()
 
-	pfsenseMonitor, err := pfsense.NewMonitor(cfg.Pfsense, logger)
-	if err != nil {
-		logger.Error("invalid pfSense configuration", logging.Any("error", err))
-		stopPolling()
-		<-pollDone
-		mqttClient.Close(context.Background())
-		return 1
-	}
 	pfsenseDone := make(chan struct{})
 	go func() {
 		defer close(pfsenseDone)
-		pfsenseMonitor.Run(pollCtx, nil)
+		pfsenseMonitor.Run(pollCtx, func(s []pfsense.Snapshot) {
+			hub.Broadcast(ws.TypePfsenseDevicesUpdate, pfsenseUpdate(s))
+		})
 	}()
 
 	httpServer := httpapi.NewServer(cfg, httpapi.Deps{
 		Logger: logger, Checker: checker, MQTT: mqttClient, UptimeKuma: kuma, Pfsense: pfsenseMonitor,
+		WebSocket: hub,
 	})
 
 	serverErr := make(chan error, 1)
@@ -175,6 +201,9 @@ func run() int {
 	<-pollDone
 	<-pfsenseDone
 
+	// Shutdown does not close WebSocket connections
+	hub.Close()
+
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
@@ -185,6 +214,14 @@ func run() int {
 
 	logger.Info("graceful shutdown complete")
 	return exitCode
+}
+
+// pfsenseUpdate is the data of pfsense_devices_update, as in Node.js.
+func pfsenseUpdate(devices []pfsense.Snapshot) map[string]any {
+	return map[string]any{
+		"devices":   devices,
+		"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+	}
 }
 
 // healthcheck queries the service's own /api/health endpoint, prints the

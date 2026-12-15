@@ -21,7 +21,8 @@ different `WEB_PORT`s.
 | Uptime Kuma poller, `GET /api/metrics`, `GET /api/metrics/history` | done |
 | pfSense collector, `GET /api/pfsense/devices` | done |
 | Tasmota monitor | deferred (partly covered by TasmoFleet) |
-| WebSocket, embedded React build | open |
+| WebSocket `GET /ws` (replaces Socket.IO) | done |
+| Embedded React build | dropped, the viewer follows in phase 2 ([#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)) |
 
 ## Layout
 
@@ -35,7 +36,8 @@ service/
     ├── logging/                 slog logger
     ├── mqtt/                    broker connection (paho autopaho, MQTT 5)
     ├── pfsense/                 pfSense REST API collector
-    └── uptimekuma/              poller of the Uptime Kuma /metrics endpoint
+    ├── uptimekuma/              poller of the Uptime Kuma /metrics endpoint
+    └── ws/                      WebSocket hub of GET /ws
 ```
 
 ## Development
@@ -133,6 +135,24 @@ key and sensitive fields redacted.
 
 `GET /api/pfsense/devices` returns the snapshots with the field names of the
 Node.js implementation.
+
+## WebSocket
+
+`GET /ws` replaces the Socket.IO connection of the Node.js implementation.
+Every message is a JSON object `{"type": "...", "data": ...}`:
+
+| `type` | `data` | Sent |
+|---|---|---|
+| `metrics_update` | as `GET /api/metrics` | on connect and after every poll |
+| `metrics_history` | as `GET /api/metrics/history` | on connect |
+| `pfsense_devices_update` | `{"devices": [...], "timestamp": "..."}` | on connect and after every pfSense poll |
+| `mqtt_status` | as `GET /api/mqtt/status` | on connect and on every status change |
+
+The event names are those of the Socket.IO events. Messages from the client
+are ignored. Only same-origin connections are accepted. A client that cannot
+keep up is disconnected and has to reconnect. The React client of `frontend/`
+is not switched over: the viewer of phase 2
+([#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)) replaces it.
 
 ## Docker image
 
