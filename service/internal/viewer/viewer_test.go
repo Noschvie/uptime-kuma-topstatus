@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
 
@@ -200,5 +201,105 @@ func TestPercent(t *testing.T) {
 		if got := trimmedPercent(tc.n, tc.total); got != tc.trimmed {
 			t.Errorf("uptime %d/%d = %s, want %s", tc.n, tc.total, got, tc.trimmed)
 		}
+	}
+}
+
+type fakePfsense struct {
+	enabled   bool
+	snapshots []pfsense.Snapshot
+}
+
+func (f fakePfsense) Enabled() bool                 { return f.enabled }
+func (f fakePfsense) Snapshots() []pfsense.Snapshot { return f.snapshots }
+
+func ptr[T any](v T) *T { return &v }
+
+func TestPfsensePage(t *testing.T) {
+	online := pfsense.Snapshot{
+		ID: "fw1", Name: "Main firewall", Hostname: ptr("fw.example.lan"), Enabled: true,
+		Status: pfsense.StatusOnline, LastSuccess: ptr("2026-12-15T08:30:00.000Z"),
+		Metrics: &pfsense.Metrics{
+			TemperatureC: ptr(48.5), CPUUsagePercent: ptr(12.0), MemoryUsagePercent: nil,
+			CPULoadAverage: []*float64{ptr(0.25), nil, ptr(0.1)},
+			CPUModel:       ptr("Intel(R) Atom"), CPUCount: ptr(4),
+		},
+		PackageUpdates: pfsense.PackageUpdates{
+			Status: pfsense.StatusOnline, LastSuccess: ptr("2026-12-15T08:00:00Z"),
+			Data: &pfsense.PackageData{PackagesTotal: 7, UpdatesAvailable: 1, Packages: []pfsense.Package{
+				{Name: "pfSense-pkg-acme", Version: "1.0", AvailableVersion: ptr("1.1"), UpdateAvailable: true},
+				{Name: "pfSense-pkg-ntopng", Version: "2.0"},
+			}},
+		},
+	}
+	stale := pfsense.Snapshot{
+		ID: "fw2", Name: "Branch", Status: pfsense.StatusUnavailable, LastError: ptr("connection refused"),
+		PackageUpdates: pfsense.PackageUpdates{
+			Status: pfsense.StatusUnavailable, LastError: ptr("timeout"),
+			Data: &pfsense.PackageData{PackagesTotal: 3},
+		},
+	}
+	v := New(Options{Pfsense: fakePfsense{true, []pfsense.Snapshot{online, stale}}, Location: vienna})
+
+	res, body := get(t, v, "/pfsense")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	mustContain(t, body,
+		"<title>pfSense · Uptime Kuma Topstatus</title>",
+		`<a href="/pfsense" class="tab active" aria-current="page">pfSense</a>`,
+		`hx-trigger="tks:pfsense_devices_update from:body"`,
+		"2 configured instances",
+		"<h3>Main firewall</h3>", "fw.example.lan",
+		`<span class="pill online">`,
+		"<strong>48.5°C</strong>", "<strong>12%</strong>", "<strong>—</strong>",
+		"<strong>0.25 / — / 0.1</strong>",
+		"Intel(R) Atom · 4 CPUs",
+		"Last successful update: 15.12.2026, 09:30:00",
+		"<strong>pfSense-pkg-acme</strong>", "Installed: 1.0 · Available: 1.1",
+		"Last successful package check: 15.12.2026, 09:00:00",
+		// second device: unavailable, stale package data
+		"Firewall system status",
+		"connection refused",
+		"Package update check unavailable: timeout",
+		"Showing results from the last successful check, not the current status.",
+		"Last successful update: No data yet",
+		"Last successful package check: No successful check yet",
+	)
+	if strings.Contains(body, "pfSense-pkg-ntopng") {
+		t.Error("package without update listed")
+	}
+	if strings.Contains(body, "No package updates available.") {
+		t.Error("stale data reported as current")
+	}
+}
+
+func TestPfsenseFragmentStates(t *testing.T) {
+	_, body := get(t, New(Options{}), "/ui/pfsense")
+	if !strings.HasPrefix(body, `<section id="pfsense"`) {
+		t.Errorf("fragment starts with %.40q", body)
+	}
+	mustContain(t, body, "pfSense collector not available", "0 configured instances")
+
+	_, body = get(t, New(Options{Pfsense: fakePfsense{}}), "/ui/pfsense")
+	mustContain(t, body, "pfSense monitoring is disabled.")
+
+	one := pfsense.Snapshot{Name: "One", Status: pfsense.StatusUnavailable}
+	_, body = get(t, New(Options{Pfsense: fakePfsense{true, []pfsense.Snapshot{one}}}), "/ui/pfsense")
+	mustContain(t, body, "1 configured instance<", "Package update check unavailable.")
+
+	msg := "pfSense integration is disabled"
+	disabled := pfsense.Snapshot{
+		Name: "Off", Status: pfsense.StatusDisabled, LastError: &msg,
+		PackageUpdates: pfsense.PackageUpdates{Status: pfsense.StatusDisabled, LastError: &msg},
+	}
+	current := pfsense.Snapshot{
+		Name: "Current", Status: pfsense.StatusOnline,
+		PackageUpdates: pfsense.PackageUpdates{Status: pfsense.StatusOnline, Data: &pfsense.PackageData{PackagesTotal: 2}},
+	}
+	_, body = get(t, New(Options{Pfsense: fakePfsense{true, []pfsense.Snapshot{disabled, current}}}), "/ui/pfsense")
+	mustContain(t, body, "2 configured instances", `<span class="pill disabled">`,
+		"Package monitoring is disabled.", "No package updates available.")
+	if strings.Count(body, "Package update check unavailable") != 0 {
+		t.Error("disabled or current check reported as unavailable")
 	}
 }

@@ -26,7 +26,8 @@ different `WEB_PORT`s.
 | WebSocket `GET /ws` (replaces Socket.IO) | done |
 | Embedded React build | dropped, replaced by the viewer of phase 2 ([#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)) |
 | Viewer (templ + htmx): layout, theme, Uptime Kuma view | done |
-| Viewer: pfSense view | open |
+| Viewer: pfSense view | done |
+| Remove React, Vite and the Node.js backend | open |
 
 ## Layout
 
@@ -169,7 +170,8 @@ Pages are rendered with [templ](https://templ.guide) on the server;
 | Path | Content |
 |---|---|
 | `GET /` | Uptime Kuma view |
-| `GET /ui/uptime`, `GET /ui/mqtt` | fragments reloaded by htmx |
+| `GET /pfsense` | pfSense view |
+| `GET /ui/uptime`, `GET /ui/pfsense`, `GET /ui/mqtt` | fragments reloaded by htmx |
 | `GET /static/…` | CSS, JavaScript (htmx, `viewer.js`), favicons; embedded |
 
 `static/viewer.js` connects to `GET /ws`, shows the connection state and
