@@ -3,9 +3,8 @@
 
 // Command uptime-kuma-topstatus is the Go service of Uptime Kuma Topstatus.
 // Phase 1 (issue #4) so far: configuration, logging, the MQTT connection,
-// the Uptime Kuma poller, the HTTP server with /api/health,
-// /api/mqtt/status and /api/metrics and the graceful shutdown. The Tasmota
-// monitor and the pfSense collector follow.
+// the Uptime Kuma poller, the pfSense collector, the REST API and the
+// graceful shutdown. The Tasmota monitor is deferred.
 package main
 
 import (
@@ -25,6 +24,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/httpapi"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
 
@@ -131,8 +131,22 @@ func run() int {
 		kuma.Run(pollCtx)
 	}()
 
+	pfsenseMonitor, err := pfsense.NewMonitor(cfg.Pfsense, logger)
+	if err != nil {
+		logger.Error("invalid pfSense configuration", logging.Any("error", err))
+		stopPolling()
+		<-pollDone
+		mqttClient.Close(context.Background())
+		return 1
+	}
+	pfsenseDone := make(chan struct{})
+	go func() {
+		defer close(pfsenseDone)
+		pfsenseMonitor.Run(pollCtx, nil)
+	}()
+
 	httpServer := httpapi.NewServer(cfg, httpapi.Deps{
-		Logger: logger, Checker: checker, MQTT: mqttClient, UptimeKuma: kuma,
+		Logger: logger, Checker: checker, MQTT: mqttClient, UptimeKuma: kuma, Pfsense: pfsenseMonitor,
 	})
 
 	serverErr := make(chan error, 1)
@@ -159,6 +173,7 @@ func run() int {
 
 	stopPolling()
 	<-pollDone
+	<-pfsenseDone
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()

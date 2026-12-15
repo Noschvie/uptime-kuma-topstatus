@@ -19,8 +19,9 @@ different `WEB_PORT`s.
 | HTTP server, `GET /api/health`, graceful shutdown | done |
 | MQTT connection, `GET /api/mqtt/status` | done |
 | Uptime Kuma poller, `GET /api/metrics`, `GET /api/metrics/history` | done |
-| Tasmota monitor, pfSense collector | open |
-| REST API, WebSocket, embedded React build | open |
+| pfSense collector, `GET /api/pfsense/devices` | done |
+| Tasmota monitor | deferred (partly covered by TasmoFleet) |
+| WebSocket, embedded React build | open |
 
 ## Layout
 
@@ -33,6 +34,7 @@ service/
     ├── httpapi/                 HTTP routes
     ├── logging/                 slog logger
     ├── mqtt/                    broker connection (paho autopaho, MQTT 5)
+    ├── pfsense/                 pfSense REST API collector
     └── uptimekuma/              poller of the Uptime Kuma /metrics endpoint
 ```
 
@@ -117,6 +119,20 @@ dashboard. Differences to the Node.js implementation:
 - The result is kept for the dashboard also while MQTT is disconnected;
   only the MQTT message is skipped. Node.js dropped the result then.
 - The first poll waits up to 10 seconds for the broker.
+
+## pfSense
+
+Each enabled instance of `config/pfsense.json` is polled every
+`pollIntervalSeconds` (after the end of the previous poll) through the
+pfSense REST API package: `GET /api/v2/status/system` for the metrics and
+`GET /api/v2/system/packages` for installed packages and updates, both with
+the `X-API-Key` header, in parallel and with their own status. A failing
+package check keeps its last result (marked stale in the dashboard). Redirects
+are not followed. Failures are logged with the request and response, the API
+key and sensitive fields redacted.
+
+`GET /api/pfsense/devices` returns the snapshots with the field names of the
+Node.js implementation.
 
 ## Docker image
 

@@ -8,12 +8,53 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
+
+type fakePfsense struct{ snapshots []pfsense.Snapshot }
+
+func (f fakePfsense) Enabled() bool                 { return len(f.snapshots) > 0 }
+func (f fakePfsense) Snapshots() []pfsense.Snapshot { return f.snapshots }
+
+func TestPfsenseDevices(t *testing.T) {
+	get := func(deps Deps) (int, map[string]any) {
+		rec := httptest.NewRecorder()
+		NewHandler(deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/pfsense/devices", nil))
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return rec.Code, body
+	}
+	deps := Deps{Logger: testLogger(t), Checker: health.NewChecker("test")}
+
+	if code, body := get(deps); code != http.StatusServiceUnavailable || body["success"] != false ||
+		body["error"] != "pfSense collector not ready" || len(body["devices"].([]any)) != 0 {
+		t.Fatalf("without collector: %d %v", code, body)
+	}
+
+	deps.Pfsense = fakePfsense{}
+	if code, body := get(deps); code != http.StatusOK || body["enabled"] != false || len(body["devices"].([]any)) != 0 {
+		t.Fatalf("no instances: %d %v", code, body)
+	}
+
+	deps.Pfsense = fakePfsense{[]pfsense.Snapshot{{ID: "main", Name: "Main", Enabled: true, Status: pfsense.StatusOnline}}}
+	code, body := get(deps)
+	devices := body["devices"].([]any)
+	if code != http.StatusOK || body["success"] != true || body["enabled"] != true || len(devices) != 1 ||
+		devices[0].(map[string]any)["id"] != "main" || devices[0].(map[string]any)["status"] != "online" {
+		t.Fatalf("with instance: %d %v", code, body)
+	}
+	if _, err := time.Parse(time.RFC3339, body["timestamp"].(string)); err != nil {
+		t.Fatalf("timestamp: %v", err)
+	}
+}
 
 type fakeKuma struct {
 	latest  *uptimekuma.Metrics

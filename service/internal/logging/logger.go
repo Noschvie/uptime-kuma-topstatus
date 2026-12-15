@@ -101,6 +101,23 @@ func NewLogger() (*Logger, error) {
 	return &Logger{Logger: logger, file: file}, nil
 }
 
+// New returns a JSON logger writing to w at the given level ("debug",
+// "info", "warn", "error"; anything else means info), e.g. for tests.
+func New(w io.Writer, level string) *Logger {
+	var l slog.Level
+	switch strings.ToLower(level) {
+	case "debug":
+		l = slog.LevelDebug
+	case "warn":
+		l = slog.LevelWarn
+	case "error":
+		l = slog.LevelError
+	default:
+		l = slog.LevelInfo
+	}
+	return &Logger{Logger: slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: l}))}
+}
+
 // serviceLogFile returns the rotating service log file from SERVICE_LOG_FILE,
 // or nil when it is not set. Rotated files are compressed (.gz).
 func serviceLogFile() (*lumberjack.Logger, error) {
