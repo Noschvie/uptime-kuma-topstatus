@@ -1,0 +1,142 @@
+// SPDX-FileCopyrightText: 2026 Noschvie
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Command uptime-kuma-topstatus is the Go service of Uptime Kuma Topstatus.
+// This is the skeleton of phase 1 (issue #4): configuration, logging, the
+// HTTP server with /api/health and the graceful shutdown. MQTT, the Uptime
+// Kuma poller, the Tasmota monitor and the pfSense collector follow.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/noschvie/uptime-kuma-topstatus/internal/config"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/httpapi"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
+)
+
+// Version is set at build time via -ldflags
+var Version = "dev"
+
+// shutdownTimeout bounds the graceful shutdown (the Node.js implementation
+// forced the exit after 10 s; docker compose waits stop_grace_period).
+const shutdownTimeout = 10 * time.Second
+
+func main() {
+	// Handle subcommands first
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "version":
+			fmt.Println(Version)
+			os.Exit(0)
+		case "healthcheck":
+			// Docker HEALTHCHECK: the distroless image has no shell or curl
+			os.Exit(healthcheck())
+		}
+	}
+
+	// The image may set APP_VERSION from the image tag; a version baked in
+	// via -ldflags takes precedence.
+	if v := os.Getenv("APP_VERSION"); Version == "dev" && v != "" {
+		Version = v
+	}
+
+	os.Exit(run())
+}
+
+func run() int {
+	// .env first, so LOG_FORMAT and LOG_LEVEL from it apply to the logger
+	config.LoadEnvFile()
+
+	logger, err := logging.NewLogger()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to initialize logger: %v\n", err)
+		return 1
+	}
+	defer logger.Close()
+
+	cfg, err := config.Load()
+	if err != nil {
+		logger.Error("failed to load configuration", logging.Any("error", err))
+		return 1
+	}
+
+	logger.Info("uptime-kuma-topstatus starting",
+		logging.Any("version", Version),
+		logging.Any("logFormat", cfg.LogFormat),
+		logging.Any("logLevel", cfg.LogLevel),
+		logging.Any("mqttBroker", cfg.MQTT.Broker),
+		logging.Any("webPort", cfg.Web.Port),
+		logging.Any("pfsenseInstances", len(cfg.Pfsense.Instances)))
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+
+	checker := health.NewChecker(Version)
+	httpServer := httpapi.NewServer(cfg, logger, checker)
+
+	serverErr := make(chan error, 1)
+	go func() {
+		logger.Info("http server starting", logging.Any("address", httpServer.Addr))
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverErr <- err
+		}
+		close(serverErr)
+	}()
+
+	checker.SetReady()
+	logger.Info("uptime-kuma-topstatus started")
+
+	exitCode := 0
+	select {
+	case <-ctx.Done():
+		logger.Info("received signal, shutting down gracefully")
+	case err := <-serverErr:
+		logger.Error("http server error", logging.Any("error", err))
+		exitCode = 1
+	}
+	stop()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		logger.Error("error shutting down http server", logging.Any("error", err))
+		exitCode = 1
+	}
+
+	logger.Info("graceful shutdown complete")
+	return exitCode
+}
+
+// healthcheck queries the service's own /api/health endpoint, prints the
+// report (Docker keeps it in the health log: docker inspect, .State.Health.Log)
+// and returns the process exit code: 0 for HTTP 200, 1 otherwise.
+func healthcheck() int {
+	port := strings.TrimSpace(os.Getenv("WEB_PORT"))
+	if port == "" {
+		port = "5000"
+	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:" + port + "/api/health")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer resp.Body.Close()
+	io.Copy(os.Stdout, resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintln(os.Stderr, "health status", resp.StatusCode)
+		return 1
+	}
+	return 0
+}
