@@ -258,6 +258,26 @@ func (c *Client) onUp(ctx context.Context, cm *autopaho.ConnectionManager) {
 	}
 
 	c.setStatus(Status{Connected: true, Status: StateConnected})
+
+	// A subscription registered while connecting, e.g. by the handler of a
+	// retained message delivered after the subscribe above, saw no
+	// connection and was only registered: send it now. (A filter sent twice
+	// replaces the broker's subscription; nothing is delivered twice.)
+	c.mu.RLock()
+	late := append([]subscription(nil), c.subs[len(subs):]...)
+	c.mu.RUnlock()
+	if len(late) > 0 {
+		opts := make([]paho.SubscribeOptions, 0, len(late))
+		for _, s := range late {
+			opts = append(opts, paho.SubscribeOptions{Topic: s.filter, QoS: s.qos})
+		}
+		sctx, cancel := context.WithTimeout(ctx, subscribeTimeout)
+		_, err := cm.Subscribe(sctx, &paho.Subscribe{Subscriptions: opts})
+		cancel()
+		if err != nil {
+			c.o.Logger.Error("MQTT subscribe failed", "error", err)
+		}
+	}
 }
 
 func (c *Client) setStatus(s Status) {

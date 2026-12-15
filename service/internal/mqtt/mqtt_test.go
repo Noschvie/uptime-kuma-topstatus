@@ -353,3 +353,42 @@ func TestHandlerPanicDoesNotStopDelivery(t *testing.T) {
 	_ = b.Publish("p/ok", nil, false, 0)
 	receive(t, got, "p/ok")
 }
+
+// A handler of a retained message may subscribe while the client is still
+// connecting (the Tasmota monitor does so on discovery messages). That
+// subscription must reach the broker too.
+func TestSubscribeFromRetainedHandlerWhileConnecting(t *testing.T) {
+	b := startBroker(t, freeAddr(t))
+	defer b.Close()
+	if err := b.Publish("disc/x", []byte("state/x"), true, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	c := newClient(t, b.addr, nil)
+	defer c.Close(context.Background())
+	got := make(chan string, 16)
+	subscribed := make(chan struct{})
+	if err := c.Subscribe(context.Background(), "disc/+", 0, func(_ string, p []byte) {
+		if err := c.Subscribe(context.Background(), string(p), 0, func(_ string, p []byte) { got <- string(p) }); err != nil {
+			t.Error(err)
+		}
+		close(subscribed)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "connect", c.Connected)
+	<-subscribed
+	// The broker needs a moment for a subscription sent after the connect.
+	waitFor(t, "subscription", func() bool {
+		_ = b.Publish("state/x", []byte("hello"), false, 0)
+		select {
+		case p := <-got:
+			return p == "hello"
+		case <-time.After(100 * time.Millisecond):
+			return false
+		}
+	})
+}

@@ -11,11 +11,10 @@ The service replaced the former Node.js implementation (Express, Socket.IO, Reac
 - 🔄 Publishes the counts to MQTT (MQTT 5), with Last Will (`Online` / `Offline`, retained)
 - 🌐 Web dashboard rendered by the service (templ + htmx), live updates via WebSocket, light and dark theme
 - 🛡️ Optional pfSense monitoring of several firewalls, including package updates ([pfSense monitoring](docs/PFSENSE-MONITOR.md))
+- 🔌 List of the Tasmota devices that report to the same broker (name, version, host name, IP address, uptime)
 - 🐳 One static binary in a distroless image (amd64, arm64), non-root, healthcheck without curl
 - 📝 Structured logging (JSON or text), optional rotating log file
 - 🚀 Graceful shutdown
-
-The Tasmota monitor of the Node.js implementation was not ported (partly covered by TasmoFleet).
 
 ## 🚀 Quick Start
 
@@ -54,6 +53,7 @@ The settings are read from the environment or a `.env` file; see [`.env.example`
 | `LOG_FORMAT` / `LOG_LEVEL` | `json` or `text` / `debug`, `info`, `warn`, `error` | | `json` / `info` |
 | `TZ` | Time zone of the times shown in the dashboard | | UTC |
 | `PFSENSE_CONFIG_FILE` | pfSense instances, see [pfSense monitoring](docs/PFSENSE-MONITOR.md) | | – |
+| `TASMOTA_TELEPERIOD` | Seconds a Tasmota device stays listed after its last `STATE` message | | `600` |
 
 All variables, including the pfSense and log file settings: [service/README.md](service/README.md#configuration).
 
@@ -121,6 +121,7 @@ mqtt:
 | `GET /api/metrics`, `GET /api/metrics/history` | last result, last 100 results |
 | `GET /api/mqtt/status` | MQTT connection state |
 | `GET /api/pfsense/devices` | state of every pfSense instance |
+| `GET /api/tasmota/devices` | Tasmota devices seen within the teleperiod |
 | `GET /ws` | WebSocket with live events (replaces Socket.IO) |
 
 ### Reverse Proxy (Nginx)

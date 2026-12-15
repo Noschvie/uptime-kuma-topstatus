@@ -21,7 +21,8 @@ The notes below on differences to Node.js are meant for the switch-over.
 | MQTT connection, `GET /api/mqtt/status` | done |
 | Uptime Kuma poller, `GET /api/metrics`, `GET /api/metrics/history` | done |
 | pfSense collector, `GET /api/pfsense/devices` | done |
-| Tasmota monitor | deferred (partly covered by TasmoFleet) |
+| Tasmota device list, `GET /api/tasmota/*` | done |
+| Viewer: Tasmota view | open |
 | WebSocket `GET /ws` (replaces Socket.IO) | done |
 | Embedded React build | dropped, replaced by the viewer of phase 2 ([#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)) |
 | Viewer (templ + htmx): layout, theme, Uptime Kuma view | done |
@@ -142,6 +143,30 @@ key and sensitive fields redacted.
 `GET /api/pfsense/devices` returns the snapshots with the field names of the
 Node.js implementation.
 
+## Tasmota
+
+The service lists the Tasmota devices that report to the same broker, as
+the Tasmota monitor of the Node.js implementation did. It subscribes to the
+retained discovery messages `tasmota/discovery/+/config` (topic, host name,
+IP address, device name, version) and, for every device, to its telemetry
+topic `tele/<topic>/STATE` (built from the device's full topic and prefix).
+A device is listed while its last `STATE` message is at most
+`TASMOTA_TELEPERIOD` seconds old (default 600), sorted by host name. A
+deleted (empty) discovery message removes the device.
+
+| Path | Content |
+|---|---|
+| `GET /api/tasmota/devices` | `{"success", "count", "devices", "timestamp"}`; each device with `hostname`, `ipaddress`, `devicename`, `version`, `uptime`, `uptimeSec`, `lastSeen` (Unix time), `topic` |
+| `GET /api/tasmota/status` | `{"success", "connected", "deviceCount", "mqtt"}` |
+| `GET /api/tasmota/device/{hostname}` | `{"success", "device"}`, 404 if not listed |
+
+Changes are sent as WebSocket event `tasmota_devices_update`, at most once
+per `TASMOTA_BROADCAST_THROTTLE_MS` (default 2000); unlike Node.js, the last
+change within the interval is sent at its end instead of being dropped.
+Not ported: `GET /api/tasmota/metrics` (internal counters) and the
+highlighting (`TASMOTA_HIGHLIGHT*`, `TASMOTA_LOW_UPTIME_COLOR`,
+`TASMOTA_LINE_OPTION`; still accepted, without effect).
+
 ## WebSocket
 
 `GET /ws` replaces the Socket.IO connection of the Node.js implementation.
@@ -152,6 +177,7 @@ Every message is a JSON object `{"type": "...", "data": ...}`:
 | `metrics_update` | as `GET /api/metrics` | on connect and after every poll |
 | `metrics_history` | as `GET /api/metrics/history` | on connect |
 | `pfsense_devices_update` | `{"devices": [...], "timestamp": "..."}` | on connect and after every pfSense poll |
+| `tasmota_devices_update` | as `GET /api/tasmota/devices`, without `success` | on connect and after changes (throttled) |
 | `mqtt_status` | as `GET /api/mqtt/status` | on connect and on every status change |
 
 The event names are those of the Socket.IO events. Messages from the client

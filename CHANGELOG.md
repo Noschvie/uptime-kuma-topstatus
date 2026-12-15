@@ -9,6 +9,7 @@ Unreleased
 ----------
 
 ### Added
+- **Tasmota device list of the Go service**: the Tasmota monitor of the Node.js implementation is ported without highlighting: devices from the MQTT discovery messages, listed while their `tele/<topic>/STATE` is at most `TASMOTA_TELEPERIOD` seconds old; `GET /api/tasmota/devices`, `/status`, `/device/{hostname}` and the WebSocket event `tasmota_devices_update` (throttled, the last change is no longer dropped).
 - **pfSense view of the web GUI** (#5): `/pfsense` shows every configured firewall as in the React dashboard (status, temperature, CPU and memory usage, load average, CPU model, package updates with versions, a warning for stale package results, last successful checks) and updates live on every pfSense poll. Times include the time of day (the React card showed only the date).
 - **Web GUI of the Go service** (#5, phase 2 of the Go migration): the service serves its own dashboard at `/`, rendered with templ and updated with htmx through the WebSocket, replacing the React frontend step by step. First view: Uptime Kuma (status cards, overview, last update and metrics time, MQTT and live connection state, a warning when the last poll failed). Light and dark theme (system setting or toggle), favicons and all assets embedded in the binary. The pfSense view follows.
 - **WebSocket of the Go service** (#4): `GET /ws` replaces Socket.IO and sends JSON messages `{type, data}` with the events of the Node.js implementation (`metrics_update`, `metrics_history`, `pfsense_devices_update`, `mqtt_status`), the current state on connect, same-origin connections only; slow clients are disconnected. The React build is not embedded into the Go binary; the viewer is replaced in phase 2 (#5).
@@ -27,8 +28,11 @@ Unreleased
 - Check npm production and development dependencies for known vulnerabilities on pushes, pull requests, and a weekly schedule.
 
 ### Removed
-- **Node.js implementation** (#5): the Go service in `service/` replaces the Express backend, Socket.IO and the React/Vite frontend (`backend/`, `frontend/`, `tests/`, `package.json`, `vite.config.js`, the root `Dockerfile`, the npm workflow and Dependabot entry, `docs/STYLING-STRATEGY.md`). The Tasmota monitor and `/api/tasmota/*` are not continued (partly covered by TasmoFleet). When switching over: the Last Will payloads are `Online` / `Offline` instead of lower case (adjust Home Assistant `payload_on` / `payload_off`), and a self-signed pfSense certificate needs `caCertPath` or `tlsInsecureSkipVerify` / `PFSENSE_TLS_INSECURE=true`.
+- **Node.js implementation** (#5): the Go service in `service/` replaces the Express backend, Socket.IO and the React/Vite frontend (`backend/`, `frontend/`, `tests/`, `package.json`, `vite.config.js`, the root `Dockerfile`, the npm workflow and Dependabot entry, `docs/STYLING-STRATEGY.md`). The Tasmota monitor is ported without highlighting (see *Added*). When switching over: the Last Will payloads are `Online` / `Offline` instead of lower case (adjust Home Assistant `payload_on` / `payload_off`), and a self-signed pfSense certificate needs `caCertPath` or `tlsInsecureSkipVerify` / `PFSENSE_TLS_INSECURE=true`.
 - Leftovers of the former Flask implementation (#4): `USE_PRODUCTION_SERVER` and `FLASK_SECRET_KEY` (in `.env.example`, README and the unused Node.js config field), the unused template `frontend/templates/index.html` with `frontend/static/js/socket.io.min.js` and the `scripts/download-libs.*` scripts that downloaded it, and the outdated guides `docs/FAVICON-SETUP.md` and `docs/LOG-PERMISSION-FIX.md`. The README describes the Node.js project structure and npm commands instead of Python.
+
+### Fixed
+- MQTT: a subscription made by a message handler while the client was connecting (e.g. on a retained message) was only registered and reached the broker after the next reconnect.
 
 Example entry
 -------------

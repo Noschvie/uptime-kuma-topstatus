@@ -15,6 +15,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
 
@@ -195,5 +196,56 @@ func TestViewerRoutes(t *testing.T) {
 		if rec.Code != tc.code || (tc.body != "" && rec.Body.String() != tc.body) {
 			t.Errorf("%s: %d %q", tc.target, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+type fakeTasmota struct{ devices []tasmota.Device }
+
+func (f fakeTasmota) Devices() []tasmota.Device { return f.devices }
+func (f fakeTasmota) Device(hostname string) (tasmota.Device, bool) {
+	for _, d := range f.devices {
+		if d.Hostname == hostname {
+			return d, true
+		}
+	}
+	return tasmota.Device{}, false
+}
+
+func TestTasmota(t *testing.T) {
+	get := func(deps Deps, target string) (int, map[string]any) {
+		rec := httptest.NewRecorder()
+		NewHandler(deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("%s: %v %s", target, err, rec.Body.String())
+		}
+		return rec.Code, body
+	}
+	deps := Deps{Logger: testLogger(t), Checker: health.NewChecker("test")}
+
+	if code, body := get(deps, "/api/tasmota/devices"); code != http.StatusServiceUnavailable || body["success"] != false {
+		t.Fatalf("without monitor: %d %v", code, body)
+	}
+
+	deps.MQTT = fakeMQTT{mqtt.Status{Connected: true, Status: mqtt.StateConnected}}
+	deps.Tasmota = fakeTasmota{[]tasmota.Device{{Hostname: "plug-1", IPAddress: "10.0.0.5", Uptime: "1T00:00:00", UptimeSec: 86400}}}
+
+	code, body := get(deps, "/api/tasmota/devices")
+	devices, _ := body["devices"].([]any)
+	if code != http.StatusOK || body["count"] != float64(1) || len(devices) != 1 || body["timestamp"] == nil {
+		t.Fatalf("devices: %d %v", code, body)
+	}
+	if d := devices[0].(map[string]any); d["hostname"] != "plug-1" || d["ipaddress"] != "10.0.0.5" || d["uptimeSec"] != float64(86400) {
+		t.Fatalf("device JSON: %v", d)
+	}
+
+	if code, body := get(deps, "/api/tasmota/status"); code != http.StatusOK || body["connected"] != true || body["deviceCount"] != float64(1) {
+		t.Fatalf("status: %d %v", code, body)
+	}
+	if code, body := get(deps, "/api/tasmota/device/plug-1"); code != http.StatusOK || body["device"] == nil {
+		t.Fatalf("device: %d %v", code, body)
+	}
+	if code, body := get(deps, "/api/tasmota/device/missing"); code != http.StatusNotFound || body["error"] != "Device not found" {
+		t.Fatalf("missing device: %d %v", code, body)
 	}
 }
