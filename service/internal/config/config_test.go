@@ -84,6 +84,10 @@ func TestMissingRequiredVariables(t *testing.T) {
 }
 
 func TestInvalidValuesStopTheStart(t *testing.T) {
+	if _, err := load(t, map[string]string{"MQTT_KEEPALIVE": "70000"}); err == nil ||
+		!strings.Contains(err.Error(), "MQTT_KEEPALIVE") {
+		t.Errorf("MQTT_KEEPALIVE=70000: expected an error, got %v", err)
+	}
 	for key, value := range map[string]string{
 		"WEB_PORT":                      "70000",
 		"MQTT_PORT":                     "abc",

@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Command uptime-kuma-topstatus is the Go service of Uptime Kuma Topstatus.
-// This is the skeleton of phase 1 (issue #4): configuration, logging, the
-// HTTP server with /api/health and the graceful shutdown. MQTT, the Uptime
-// Kuma poller, the Tasmota monitor and the pfSense collector follow.
+// Phase 1 (issue #4) so far: configuration, logging, the MQTT connection,
+// the HTTP server with /api/health and /api/mqtt/status and the graceful
+// shutdown. The Uptime Kuma poller, the Tasmota monitor and the pfSense
+// collector follow.
 package main
 
 import (
@@ -23,6 +24,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/httpapi"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 )
 
 // Version is set at build time via -ldflags
@@ -83,7 +85,30 @@ func run() int {
 	defer stop()
 
 	checker := health.NewChecker(Version)
-	httpServer := httpapi.NewServer(cfg, logger, checker)
+
+	// MQTT connects in the background and retries; the service starts also
+	// while the broker is unreachable (/api/health reports it).
+	mqttClient, err := mqtt.New(mqtt.Options{
+		Config: cfg.MQTT,
+		Logger: logger,
+		OnStatus: func(s mqtt.Status) {
+			logger.Debug("MQTT status changed", logging.Any("status", s.Status))
+		},
+	})
+	if err != nil {
+		logger.Error("invalid MQTT configuration", logging.Any("error", err))
+		return 1
+	}
+	checker.Register("mqtt", func() (bool, map[string]any) {
+		connected := mqttClient.Connected()
+		return connected, map[string]any{"mqttConnected": connected}
+	})
+	if err := mqttClient.Start(); err != nil {
+		logger.Error("failed to start MQTT", logging.Any("error", err))
+		return 1
+	}
+
+	httpServer := httpapi.NewServer(cfg, httpapi.Deps{Logger: logger, Checker: checker, MQTT: mqttClient})
 
 	serverErr := make(chan error, 1)
 	go func() {
@@ -113,6 +138,7 @@ func run() int {
 		logger.Error("error shutting down http server", logging.Any("error", err))
 		exitCode = 1
 	}
+	mqttClient.Close(shutdownCtx)
 
 	logger.Info("graceful shutdown complete")
 	return exitCode

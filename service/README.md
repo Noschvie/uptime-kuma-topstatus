@@ -17,7 +17,8 @@ different `WEB_PORT`s.
 | Configuration (`.env`, `config/pfsense.json`, legacy `PFSENSE_*`) | done |
 | Logging (slog, optional rotating `SERVICE_LOG_FILE`) | done |
 | HTTP server, `GET /api/health`, graceful shutdown | done |
-| MQTT, Uptime Kuma poller, Tasmota monitor, pfSense collector | open |
+| MQTT connection, `GET /api/mqtt/status` | done |
+| Uptime Kuma poller, Tasmota monitor, pfSense collector | open |
 | REST API, WebSocket, embedded React build | open |
 
 ## Layout
@@ -29,7 +30,8 @@ service/
     ├── config/                  environment, .env, pfSense instances
     ├── health/                  report of GET /api/health
     ├── httpapi/                 HTTP routes
-    └── logging/                 slog logger
+    ├── logging/                 slog logger
+    └── mqtt/                    broker connection (paho autopaho, MQTT 5)
 ```
 
 ## Development
@@ -56,6 +58,9 @@ The variable names and defaults are those of the Node.js implementation (see
 | `MQTT_CLIENT_ID` | `uptime-kuma-topstatus-<ms>` | was fixed in Node.js |
 | `PFSENSE_TLS_INSECURE` | `false` | see below |
 
+`MQTT_BROKER` may also be a URL (`mqtt://`, `mqtts://`, `ws://`, `wss://`);
+a plain host name uses `MQTT_PORT` as before.
+
 Invalid values stop the start with an error naming the variable (Node.js
 fell back to `NaN` or `false`). Booleans accept only `true` and `false`.
 
@@ -67,6 +72,26 @@ store, or against `caCertPath` / `PFSENSE_CA_CERT_PATH`. Verification is only
 skipped when enabled explicitly, per instance with
 `"tlsInsecureSkipVerify": true` in `config/pfsense.json` or for all instances
 with `PFSENSE_TLS_INSECURE=true`.
+
+## MQTT
+
+The connection uses MQTT 5 (paho autopaho, as smart-irrigation-service), so
+the broker must support MQTT 5 (Mosquitto 1.6 or newer, EMQX). Topics and
+payloads follow the Tasmota LWT convention (`Online`/`Offline`):
+
+| Topic | Payload | When |
+|---|---|---|
+| `MQTT_LWT_TOPIC` | `Online` (QoS 1, retained) | after every connect |
+| `MQTT_LWT_TOPIC` | `Offline` (QoS 1, retained) | on shutdown, and as last will |
+
+The Node.js implementation sent `offline` in lower case; consumers that
+compare the payload case-sensitively need `Offline` now.
+
+The service starts also while the broker is unreachable and retries every
+5 seconds; subscriptions are renewed after every reconnect. Until the
+connection is up, `GET /api/health` answers 503 with `"mqtt": "not_ready"`
+(the Node.js implementation answered 200 once the MQTT client existed, even
+while it was disconnected).
 
 ## Docker image
 

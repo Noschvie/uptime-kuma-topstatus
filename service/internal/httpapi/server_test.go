@@ -11,15 +11,51 @@ import (
 
 	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 )
 
-func TestHealth(t *testing.T) {
+func testLogger(t *testing.T) *logging.Logger {
+	t.Helper()
 	logger, err := logging.NewLogger()
 	if err != nil {
 		t.Fatal(err)
 	}
+	return logger
+}
+
+type fakeMQTT struct{ status mqtt.Status }
+
+func (f fakeMQTT) Status() mqtt.Status { return f.status }
+
+func TestMQTTStatus(t *testing.T) {
+	get := func(deps Deps) (int, string) {
+		rec := httptest.NewRecorder()
+		NewHandler(deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/mqtt/status", nil))
+		return rec.Code, rec.Body.String()
+	}
+	deps := Deps{Logger: testLogger(t), Checker: health.NewChecker("test")}
+
+	if code, body := get(deps); code != http.StatusServiceUnavailable ||
+		body != `{"connected":false,"error":"MQTT Service not ready","success":false}`+"\n" {
+		t.Fatalf("without MQTT: %d %s", code, body)
+	}
+
+	deps.MQTT = fakeMQTT{mqtt.Status{Connected: true, Status: mqtt.StateConnected}}
+	if code, body := get(deps); code != http.StatusOK ||
+		body != `{"success":true,"connected":true,"status":"connected"}`+"\n" {
+		t.Fatalf("connected: %d %s", code, body)
+	}
+
+	deps.MQTT = fakeMQTT{mqtt.Status{Status: mqtt.StateError, Error: "connection refused"}}
+	if code, body := get(deps); code != http.StatusOK ||
+		body != `{"success":true,"connected":false,"status":"error","error":"connection refused"}`+"\n" {
+		t.Fatalf("error: %d %s", code, body)
+	}
+}
+
+func TestHealth(t *testing.T) {
 	checker := health.NewChecker("test")
-	handler := NewHandler(logger, checker)
+	handler := NewHandler(Deps{Logger: testLogger(t), Checker: checker})
 
 	get := func() (int, health.Report) {
 		rec := httptest.NewRecorder()
