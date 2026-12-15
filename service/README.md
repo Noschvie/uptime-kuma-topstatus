@@ -8,9 +8,8 @@ It follows the layout of
 [phylax-syslog-service](https://github.com/Noschvie/phylax-syslog-service)
 (`cmd/`, `internal/`, slog logging, distroless image).
 
-The Node.js implementation in `backend/` and `frontend/` stays in production
-until this service reaches feature parity; both can run side by side on
-different `WEB_PORT`s.
+It replaced the former Node.js implementation (Express, Socket.IO, React).
+The notes below on differences to Node.js are meant for the switch-over.
 
 ## Status
 
@@ -27,7 +26,7 @@ different `WEB_PORT`s.
 | Embedded React build | dropped, replaced by the viewer of phase 2 ([#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)) |
 | Viewer (templ + htmx): layout, theme, Uptime Kuma view | done |
 | Viewer: pfSense view | done |
-| Remove React, Vite and the Node.js backend | open |
+| Remove React, Vite and the Node.js backend | done |
 
 ## Layout
 
@@ -158,7 +157,7 @@ Every message is a JSON object `{"type": "...", "data": ...}`:
 The event names are those of the Socket.IO events. Messages from the client
 are ignored. Only same-origin connections are accepted. A client that cannot
 keep up is disconnected and has to reconnect. The web GUI (see below) uses
-this endpoint; the React client of `frontend/` is not switched over.
+this endpoint.
 
 ## Web GUI
 
@@ -191,8 +190,9 @@ BSD Zero-Clause License).
 
 ## Docker image
 
-`ghcr.io/noschvie/uptime-kuma-topstatus-service` (linux/amd64, linux/arm64),
-built from `service/Dockerfile`: distroless, no shell, runs as UID 1000. The
-paths `/app/logs` and `/app/config/pfsense.json` are the same as in the
-Node.js image. The Docker health check runs
+`ghcr.io/noschvie/uptime-kuma-topstatus` (linux/amd64, linux/arm64), also
+published as `ghcr.io/noschvie/uptime-kuma-topstatus-service`, built from
+`service/Dockerfile`: distroless, no shell, runs as UID 1000. The paths
+`/app/logs` and `/app/config/pfsense.json` are the same as in the former
+Node.js image, so the volumes of `docker-compose.yml` keep working. The Docker health check runs
 `/uptime-kuma-topstatus healthcheck`.

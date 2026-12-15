@@ -3,32 +3,6 @@
 
 version: 2
 updates:
-  # Node.js implementation (backend/, frontend/), in production until the
-  # Go service replaces it
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "06:00"
-      timezone: "Europe/Vienna"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-      - "npm"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
-    groups:
-      # Group minor/patch updates to reduce PR flood
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-    pull-request-branch-name:
-      separator: "/"
-    rebase-strategy: "auto"
-
   # Go module of the service
   - package-ecosystem: "gomod"
     directory: "/service"
@@ -47,11 +21,9 @@ updates:
           - "minor"
           - "patch"
 
-  # Base images of Dockerfile (Node.js) and service/Dockerfile (Go)
+  # Base images of service/Dockerfile
   - package-ecosystem: "docker"
-    directories:
-      - "/"
-      - "/service"
+    directory: "/service"
     schedule:
       interval: "weekly"
       day: "monday"
