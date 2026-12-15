@@ -13,7 +13,7 @@ import (
 // layoutData is what every page needs.
 type layoutData struct {
 	Version string
-	Active  string // tab: "uptime", "pfsense", "tasmota"
+	Active  string // tab: "uptime", "pfsense", "tasmota", "wan"
 	MQTT    mqttView
 	asset   func(name string) string
 }

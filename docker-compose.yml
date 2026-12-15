@@ -21,7 +21,7 @@ services:
 
 # docker inspect --format='{{json .State.Health}}' mqtt-publisher
 
-# sudo chown -R pi:pi ./volumes/topstatus/logs
+# sudo chown -R pi:pi ./volumes/topstatus/logs ./volumes/topstatus/data
 
   # Go service; the published image can be used instead of building:
   # image: ghcr.io/noschvie/uptime-kuma-topstatus:latest
@@ -35,6 +35,8 @@ services:
     stop_grace_period: 3s  # Reduziert von 10s auf 3s
     volumes:
       - ./volumes/topstatus/logs:/app/logs:rw
+      # WAN and DDNS monitoring history (owned by UID 1000)
+      - ./volumes/topstatus/data:/app/data:rw
       - ./config/pfsense.json:/app/config/pfsense.json:ro
     logging:
       driver: "json-file"

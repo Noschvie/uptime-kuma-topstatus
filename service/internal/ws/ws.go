@@ -14,6 +14,8 @@
 //	metrics_history         {"history": [...]}, on connect
 //	mqtt_status             {"connected", "status", "error"}
 //	pfsense_devices_update  {"devices": [...], "timestamp"}
+//	tasmota_devices_update  {"devices": [...], "count", "timestamp"}
+//	wan_status_update       WAN and DDNS status (package wan), if enabled
 package ws
 
 import (
@@ -35,6 +37,7 @@ const (
 	TypeMQTTStatus           = "mqtt_status"
 	TypePfsenseDevicesUpdate = "pfsense_devices_update"
 	TypeTasmotaDevicesUpdate = "tasmota_devices_update"
+	TypeWANStatusUpdate      = "wan_status_update"
 )
 
 // Message is one event.

@@ -15,7 +15,7 @@ RUN go mod download && go mod verify
 COPY . .
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev
-RUN mkdir -p /out/app/logs /out/app/config \
+RUN mkdir -p /out/app/logs /out/app/config /out/app/data \
     && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
        go build -trimpath -ldflags="-s -w -X main.Version=${VERSION}" \
        -o /out/uptime-kuma-topstatus ./cmd/uptime-kuma-topstatus

@@ -30,6 +30,7 @@ type Config struct {
 	UptimeKuma UptimeKumaConfig
 	Tasmota    TasmotaConfig
 	Pfsense    PfsenseConfig
+	WAN        WANConfig
 }
 
 // WebConfig is the HTTP server (REST API, WebSocket, frontend).
@@ -67,6 +68,28 @@ type TasmotaConfig struct {
 	HighlightColor    string
 	LowUptimeColor    string
 	BroadcastThrottle time.Duration
+}
+
+// WANConfig is the WAN and Dynamic DNS monitoring. It is enabled when
+// DDNS_HOSTNAME is set.
+type WANConfig struct {
+	Enabled  bool
+	Hostname string // DDNS_HOSTNAME, fully qualified
+	// PfsenseInstance is the ID of the pfSense instance (config/pfsense.json)
+	// whose WAN address is read; empty skips the pfSense WAN address.
+	PfsenseInstance string
+	Interface       string // PFSENSE_WAN_INTERFACE: name, description or hwif
+	Interval        time.Duration
+	SyncTimeout     time.Duration
+	PublicIPURL     string
+	// DNSServer is queried for the A record (host or host:port); empty
+	// means the authoritative name servers of the hostname's zone.
+	DNSServer  string
+	StateFile  string
+	MaxHistory int
+	// MQTTTopic is the base topic: events on <topic>/event, the status
+	// (retained) on <topic>/status.
+	MQTTTopic string
 }
 
 // requiredEnvVars must be set, as in the Node.js implementation.
@@ -140,6 +163,19 @@ func Load() (*Config, error) {
 			BroadcastThrottle: time.Duration(v.nonNegative("TASMOTA_BROADCAST_THROTTLE_MS", 2000)) * time.Millisecond,
 		},
 	}
+	cfg.WAN = WANConfig{
+		Hostname:        strings.TrimSuffix(strings.TrimSpace(v.str("DDNS_HOSTNAME", "")), "."),
+		PfsenseInstance: strings.TrimSpace(v.str("WAN_PFSENSE_INSTANCE", "")),
+		Interface:       strings.TrimSpace(v.str("PFSENSE_WAN_INTERFACE", "wan")),
+		Interval:        time.Duration(v.greaterThan("WAN_MONITOR_INTERVAL", 300, 0)) * time.Second,
+		SyncTimeout:     time.Duration(v.greaterThan("DDNS_SYNC_TIMEOUT", 900, 0)) * time.Second,
+		PublicIPURL:     v.str("WAN_PUBLIC_IP_URL", "https://api.ipify.org"),
+		DNSServer:       strings.TrimSpace(v.str("DDNS_DNS_SERVER", "")),
+		StateFile:       v.str("WAN_STATE_FILE", "data/wan-monitor.json"),
+		MaxHistory:      v.greaterThan("WAN_HISTORY_MAX", 500, 0),
+		MQTTTopic:       strings.TrimSuffix(v.str("WAN_MQTT_TOPIC", "neunzehn/UptimeKumaTopstatus/wan"), "/"),
+	}
+	cfg.WAN.Enabled = cfg.WAN.Hostname != ""
 	if v.err == nil && cfg.MQTT.Keepalive > 65535 {
 		v.fail("MQTT_KEEPALIVE must be <= 65535, got: %d", cfg.MQTT.Keepalive)
 	}
@@ -152,6 +188,16 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.Pfsense = pfsense
+
+	if id := cfg.WAN.PfsenseInstance; cfg.WAN.Enabled && id != "" {
+		found := false
+		for _, inst := range pfsense.Instances {
+			found = found || inst.ID == id
+		}
+		if !found {
+			return nil, fmt.Errorf("WAN_PFSENSE_INSTANCE: no pfSense instance with ID %q", id)
+		}
+	}
 	return cfg, nil
 }
 

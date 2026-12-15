@@ -17,6 +17,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/wan"
 )
 
 type fakePfsense struct{ snapshots []pfsense.Snapshot }
@@ -247,5 +248,53 @@ func TestTasmota(t *testing.T) {
 	}
 	if code, body := get(deps, "/api/tasmota/device/missing"); code != http.StatusNotFound || body["error"] != "Device not found" {
 		t.Fatalf("missing device: %d %v", code, body)
+	}
+}
+
+type fakeWAN struct{ limit *int }
+
+func (f fakeWAN) Status() wan.Status {
+	ip := "203.0.113.10"
+	return wan.Status{Enabled: true, Hostname: "home.duckdns.org", Sync: wan.SyncSynchronized,
+		PublicIP: wan.Source{Status: wan.SourceOnline, IP: &ip}}
+}
+
+func (f fakeWAN) History(limit int) wan.History {
+	*f.limit = limit
+	return wan.History{Records: []wan.SyncRecord{{ID: 2, NewIP: "203.0.113.10"}}, Events: []wan.Event{}}
+}
+
+func TestWAN(t *testing.T) {
+	get := func(deps Deps, target string) (int, map[string]any) {
+		rec := httptest.NewRecorder()
+		NewHandler(deps).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("%s: %v %s", target, err, rec.Body.String())
+		}
+		return rec.Code, body
+	}
+	deps := Deps{Logger: testLogger(t), Checker: health.NewChecker("test")}
+	if code, body := get(deps, "/api/wan/status"); code != http.StatusServiceUnavailable || body["success"] != false {
+		t.Fatalf("without monitor: %d %v", code, body)
+	}
+
+	var limit int
+	deps.WAN = fakeWAN{&limit}
+	code, body := get(deps, "/api/wan/status")
+	status, _ := body["status"].(map[string]any)
+	if code != http.StatusOK || status["sync"] != "synchronized" || status["publicIp"].(map[string]any)["ip"] != "203.0.113.10" {
+		t.Fatalf("status: %d %v", code, body)
+	}
+
+	code, body = get(deps, "/api/wan/history")
+	if code != http.StatusOK || limit != 100 || len(body["syncRecords"].([]any)) != 1 || body["events"] == nil {
+		t.Fatalf("history: %d %v (limit %d)", code, body, limit)
+	}
+	if code, _ = get(deps, "/api/wan/history?limit=0"); code != http.StatusOK || limit != 0 {
+		t.Fatalf("limit=0: %d %d", code, limit)
+	}
+	if code, _ = get(deps, "/api/wan/history?limit=x"); code != http.StatusBadRequest {
+		t.Fatalf("invalid limit: %d", code)
 	}
 }

@@ -475,3 +475,42 @@ func TestSanitize(t *testing.T) {
 		t.Fatalf("deep value not truncated: %s", b)
 	}
 }
+
+func TestInterfaceIPv4(t *testing.T) {
+	f := newFakePfsense(t)
+	f.mu.Lock()
+	f.handlers[InterfacesPath] = respond(http.StatusOK, `{"code":200,"data":[
+		{"name":"lan","descr":"LAN","hwif":"igb1","ipaddr":"10.0.0.1"},
+		{"name":"wan","descr":"WAN","hwif":"igb0","ipaddr":"192.168.8.2"},
+		{"name":"opt1","descr":"VPN","hwif":"ovpns1","ipaddr":""}]}`)
+	f.mu.Unlock()
+	c, logs := newCollector(t, instance(f))
+
+	for _, iface := range []string{"wan", "WAN", "igb0"} {
+		if ip, err := c.InterfaceIPv4(context.Background(), iface); err != nil || ip != "192.168.8.2" {
+			t.Fatalf("%s: got %q, %v", iface, ip, err)
+		}
+	}
+	if _, err := c.InterfaceIPv4(context.Background(), "vpn"); err == nil || !strings.Contains(err.Error(), "no IPv4") {
+		t.Fatalf("expected no IPv4, got %v", err)
+	}
+	if _, err := c.InterfaceIPv4(context.Background(), "opt9"); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("expected not found, got %v", err)
+	}
+
+	f.mu.Lock()
+	f.handlers[InterfacesPath] = respond(http.StatusForbidden, `{"code":403}`)
+	f.mu.Unlock()
+	_, err := c.InterfaceIPv4(context.Background(), "wan")
+	if err == nil || err.Error() != "pfSense API returned HTTP 403" {
+		t.Fatalf("unexpected error %v", err)
+	}
+	if strings.Contains(logs.String(), apiKey) {
+		t.Fatal("API key in the log")
+	}
+
+	if m, err := NewMonitor(config.PfsenseConfig{Instances: []config.PfsenseInstance{instance(f)}},
+		logging.New(&logBuffer{}, "info")); err != nil || m.Collector("test") == nil || m.Collector("x") != nil {
+		t.Fatalf("Monitor.Collector: %v", err)
+	}
+}
