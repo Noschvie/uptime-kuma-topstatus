@@ -26,6 +26,9 @@ Unreleased
 Example entry
 -------------
 ```markdown
+### Removed
+- Leftovers of the former Flask implementation (#4): `USE_PRODUCTION_SERVER` and `FLASK_SECRET_KEY` (in `.env.example`, README and the unused Node.js config field), the unused template `frontend/templates/index.html` with `frontend/static/js/socket.io.min.js` and the `scripts/download-libs.*` scripts that downloaded it, and the outdated guides `docs/FAVICON-SETUP.md` and `docs/LOG-PERMISSION-FIX.md`. The README describes the Node.js project structure and npm commands instead of Python.
+
 ### Fixed
 - Prevent crash when X is missing on startup (PR #123)
 ```
