@@ -77,12 +77,15 @@ with `PFSENSE_TLS_INSECURE=true`.
 
 The connection uses MQTT 5 (paho autopaho, as smart-irrigation-service), so
 the broker must support MQTT 5 (Mosquitto 1.6 or newer, EMQX). Topics and
-payloads are those of the Node.js implementation:
+payloads follow the Tasmota LWT convention (`Online`/`Offline`):
 
 | Topic | Payload | When |
 |---|---|---|
 | `MQTT_LWT_TOPIC` | `Online` (QoS 1, retained) | after every connect |
-| `MQTT_LWT_TOPIC` | `offline` (QoS 1, retained) | on shutdown, and as last will |
+| `MQTT_LWT_TOPIC` | `Offline` (QoS 1, retained) | on shutdown, and as last will |
+
+The Node.js implementation sent `offline` in lower case; consumers that
+compare the payload case-sensitively need `Offline` now.
 
 The service starts also while the broker is unreachable and retries every
 5 seconds; subscriptions are renewed after every reconnect. Until the

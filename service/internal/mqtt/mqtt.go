@@ -4,11 +4,12 @@
 // Package mqtt is the broker connection (paho autopaho, MQTT 5, as in
 // smart-irrigation-service). It replaces backend/src/services/mqttService.js:
 //
-//   - last will: "offline" (QoS 1, retained) on MQTT_LWT_TOPIC
+//   - last will: "Offline" (QoS 1, retained) on MQTT_LWT_TOPIC
 //   - after every connect: "Online" (QoS 1, retained) on MQTT_LWT_TOPIC
-//   - on shutdown: "offline" (QoS 1, retained) before the disconnect
+//   - on shutdown: "Offline" (QoS 1, retained) before the disconnect
 //
-// The payloads are those of the Node.js implementation. The connection is
+// The payloads follow the Tasmota LWT convention (Online/Offline). The
+// Node.js implementation sent "offline" in lower case. The connection is
 // established and kept in the background (retry every 5 seconds); the
 // subscriptions are renewed after every connect.
 package mqtt
@@ -31,11 +32,11 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 )
 
-// Payloads on the LWT topic, as in the Node.js implementation (which
+// Payloads on the LWT topic, as Tasmota's LWT (the Node.js implementation
 // published "Online" on connect but "offline" as last will and on shutdown).
 const (
 	PayloadOnline  = "Online"
-	PayloadOffline = "offline"
+	PayloadOffline = "Offline"
 )
 
 // Connection states reported by Status, as in the Node.js implementation.
@@ -327,7 +328,7 @@ func (c *Client) Publish(ctx context.Context, topic string, payload []byte, qos 
 	return nil
 }
 
-// Close publishes "offline" on the LWT topic (the last will covers only an
+// Close publishes "Offline" on the LWT topic (the last will covers only an
 // unexpected loss of the connection), disconnects and stops the delivery of
 // messages.
 func (c *Client) Close(ctx context.Context) {
