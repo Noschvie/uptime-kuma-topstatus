@@ -3,9 +3,9 @@
 
 // Command uptime-kuma-topstatus is the Go service of Uptime Kuma Topstatus.
 // Phase 1 (issue #4) so far: configuration, logging, the MQTT connection,
-// the HTTP server with /api/health and /api/mqtt/status and the graceful
-// shutdown. The Uptime Kuma poller, the Tasmota monitor and the pfSense
-// collector follow.
+// the Uptime Kuma poller, the HTTP server with /api/health,
+// /api/mqtt/status and /api/metrics and the graceful shutdown. The Tasmota
+// monitor and the pfSense collector follow.
 package main
 
 import (
@@ -25,6 +25,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/httpapi"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
 
 // Version is set at build time via -ldflags
@@ -33,6 +34,9 @@ var Version = "dev"
 // shutdownTimeout bounds the graceful shutdown (the Node.js implementation
 // forced the exit after 10 s; docker compose waits stop_grace_period).
 const shutdownTimeout = 10 * time.Second
+
+// mqttStartWait bounds the wait for the broker before the first poll.
+const mqttStartWait = 10 * time.Second
 
 func main() {
 	// Handle subcommands first
@@ -108,7 +112,28 @@ func run() int {
 		return 1
 	}
 
-	httpServer := httpapi.NewServer(cfg, httpapi.Deps{Logger: logger, Checker: checker, MQTT: mqttClient})
+	kuma := uptimekuma.New(uptimekuma.Options{
+		Config: cfg.UptimeKuma,
+		Topic:  cfg.MQTT.Topic,
+		QoS:    cfg.MQTT.QoS,
+		MQTT:   mqttClient,
+		Logger: logger,
+	})
+	pollCtx, stopPolling := context.WithCancel(context.Background())
+	pollDone := make(chan struct{})
+	go func() {
+		defer close(pollDone)
+		// Like Node.js, the first poll waits for the broker, so its result is
+		// published; after mqttStartWait the poller starts anyway.
+		waitCtx, cancel := context.WithTimeout(pollCtx, mqttStartWait)
+		mqttClient.WaitConnected(waitCtx)
+		cancel()
+		kuma.Run(pollCtx)
+	}()
+
+	httpServer := httpapi.NewServer(cfg, httpapi.Deps{
+		Logger: logger, Checker: checker, MQTT: mqttClient, UptimeKuma: kuma,
+	})
 
 	serverErr := make(chan error, 1)
 	go func() {
@@ -131,6 +156,9 @@ func run() int {
 		exitCode = 1
 	}
 	stop()
+
+	stopPolling()
+	<-pollDone
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()

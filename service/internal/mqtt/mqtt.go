@@ -286,6 +286,21 @@ func (c *Client) Connected() bool {
 	return c.Status().Connected
 }
 
+// WaitConnected waits until the connection is up or ctx ends and reports
+// whether it is up.
+func (c *Client) WaitConnected(ctx context.Context) bool {
+	ticker := time.NewTicker(50 * time.Millisecond)
+	defer ticker.Stop()
+	for !c.Connected() {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ticker.C:
+		}
+	}
+	return true
+}
+
 // Subscribe registers handler for the topic filter (with + and #). The
 // subscription is sent now when connected and again after every connect.
 // Without a connection it is only registered and ErrNotConnected is not

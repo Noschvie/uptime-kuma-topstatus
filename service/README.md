@@ -18,7 +18,8 @@ different `WEB_PORT`s.
 | Logging (slog, optional rotating `SERVICE_LOG_FILE`) | done |
 | HTTP server, `GET /api/health`, graceful shutdown | done |
 | MQTT connection, `GET /api/mqtt/status` | done |
-| Uptime Kuma poller, Tasmota monitor, pfSense collector | open |
+| Uptime Kuma poller, `GET /api/metrics`, `GET /api/metrics/history` | done |
+| Tasmota monitor, pfSense collector | open |
 | REST API, WebSocket, embedded React build | open |
 
 ## Layout
@@ -31,7 +32,8 @@ service/
     ├── health/                  report of GET /api/health
     ├── httpapi/                 HTTP routes
     ├── logging/                 slog logger
-    └── mqtt/                    broker connection (paho autopaho, MQTT 5)
+    ├── mqtt/                    broker connection (paho autopaho, MQTT 5)
+    └── uptimekuma/              poller of the Uptime Kuma /metrics endpoint
 ```
 
 ## Development
@@ -92,6 +94,29 @@ The service starts also while the broker is unreachable and retries every
 connection is up, `GET /api/health` answers 503 with `"mqtt": "not_ready"`
 (the Node.js implementation answered 200 once the MQTT client existed, even
 while it was disconnected).
+
+## Uptime Kuma
+
+Every `POLL_INTERVAL` seconds (after the end of the previous poll) the
+service fetches `UPTIME_KUMA_URL` with basic auth, counts the
+`monitor_status` samples per state and publishes to `MQTT_TOPIC` (QoS 0):
+
+```json
+{"Timestamp":"10:11:12","UP":42,"DOWN":1,"MAINTENANCE":0,"PENDING":0}
+```
+
+`Timestamp` is the local time (`TZ`). The last 100 results are kept for the
+dashboard. Differences to the Node.js implementation:
+
+- Each line is parsed as a Prometheus sample (labels with quoted values,
+  optional timestamp) instead of reading its last character. Values other
+  than 0–3 are ignored with a warning.
+- A response without any `monitor_status` sample (e.g. a login page) or
+  with an HTTP status other than 200 is an error; nothing is published.
+  Node.js published zeros for such a page.
+- The result is kept for the dashboard also while MQTT is disconnected;
+  only the MQTT message is skipped. Node.js dropped the result then.
+- The first poll waits up to 10 seconds for the broker.
 
 ## Docker image
 
