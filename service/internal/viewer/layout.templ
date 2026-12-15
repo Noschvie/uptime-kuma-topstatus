@@ -1,0 +1,101 @@
+// SPDX-FileCopyrightText: 2026 Noschvie
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package viewer
+
+// layout is the page frame: head, header with the connection badges,
+// tab navigation and footer.
+templ layout(l layoutData, title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title } · Uptime Kuma Topstatus</title>
+			<meta name="color-scheme" content="light dark"/>
+			<link rel="icon" type="image/x-icon" href={ l.asset("favicon.ico") }/>
+			<link rel="icon" type="image/png" sizes="32x32" href={ l.asset("favicon-32x32.png") }/>
+			<link rel="icon" type="image/png" sizes="16x16" href={ l.asset("favicon-16x16.png") }/>
+			<link rel="apple-touch-icon" sizes="180x180" href={ l.asset("apple-touch-icon.png") }/>
+			<link rel="manifest" href={ l.asset("site.webmanifest") }/>
+			<link rel="stylesheet" href={ l.asset("viewer.css") }/>
+			<!-- theme.js runs before the first paint, so a stored theme does not flicker -->
+			<script src={ l.asset("theme.js") }></script>
+			<script src={ l.asset("htmx.min.js") } defer></script>
+			<script src={ l.asset("viewer.js") } defer></script>
+		</head>
+		<body>
+			<div class="shell">
+				<header class="card header">
+					<div class="brand">
+						@iconChart()
+						<div>
+							<h1>Uptime Kuma Topstatus</h1>
+							<p class="subtitle">Real-time Monitoring Dashboard</p>
+						</div>
+					</div>
+					<div class="badges">
+						<span id="ws-badge" class="badge" data-state="connecting" title="Live updates (WebSocket)">
+							<span class="dot"></span>
+							<span class="label">Connecting…</span>
+						</span>
+						@mqttBadge(l.MQTT)
+						<button type="button" class="theme-toggle" data-theme-toggle title="Switch light / dark theme" aria-label="Switch light / dark theme">
+							@iconTheme()
+						</button>
+					</div>
+				</header>
+				<nav class="tabs" aria-label="Views">
+					@tab("/", "Uptime Kuma", l.Active == "uptime")
+				</nav>
+				<main>
+					{ children... }
+				</main>
+				<footer class="footer">
+					Uptime Kuma Topstatus { l.Version }
+				</footer>
+			</div>
+		</body>
+	</html>
+}
+
+templ tab(href templ.SafeURL, label string, active bool) {
+	<a
+		href={ href }
+		class={ "tab", templ.KV("active", active) }
+		if active {
+			aria-current="page"
+		}
+	>{ label }</a>
+}
+
+// mqttBadge is reloaded on every mqtt_status event.
+templ mqttBadge(m mqttView) {
+	<span
+		id="mqtt-badge"
+		class={ "badge", templ.KV("on", m.Connected) }
+		title={ "MQTT: " + m.Status }
+		hx-get="/ui/mqtt"
+		hx-trigger="tks:mqtt_status from:body"
+		hx-swap="outerHTML"
+	>
+		<span class="dot"></span>
+		if m.Connected {
+			<span class="label">MQTT online</span>
+		} else {
+			<span class="label">MQTT offline</span>
+		}
+	</span>
+}
+
+templ iconChart() {
+	<svg class="brand-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+	</svg>
+}
+
+templ iconTheme() {
+	<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+		<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+	</svg>
+}

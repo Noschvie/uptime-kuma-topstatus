@@ -1,7 +1,9 @@
 # Uptime Kuma Topstatus – Go service
 
-Go implementation of the Uptime Kuma Topstatus backend, phase 1 of the Go
-migration ([#4](https://github.com/Noschvie/uptime-kuma-topstatus/issues/4)).
+Go implementation of Uptime Kuma Topstatus: the backend (phase 1 of the Go
+migration, [#4](https://github.com/Noschvie/uptime-kuma-topstatus/issues/4))
+and the web GUI (phase 2,
+[#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)).
 It follows the layout of
 [phylax-syslog-service](https://github.com/Noschvie/phylax-syslog-service)
 (`cmd/`, `internal/`, slog logging, distroless image).
@@ -22,7 +24,9 @@ different `WEB_PORT`s.
 | pfSense collector, `GET /api/pfsense/devices` | done |
 | Tasmota monitor | deferred (partly covered by TasmoFleet) |
 | WebSocket `GET /ws` (replaces Socket.IO) | done |
-| Embedded React build | dropped, the viewer follows in phase 2 ([#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)) |
+| Embedded React build | dropped, replaced by the viewer of phase 2 ([#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)) |
+| Viewer (templ + htmx): layout, theme, Uptime Kuma view | done |
+| Viewer: pfSense view | open |
 
 ## Layout
 
@@ -37,6 +41,7 @@ service/
     ├── mqtt/                    broker connection (paho autopaho, MQTT 5)
     ├── pfsense/                 pfSense REST API collector
     ├── uptimekuma/              poller of the Uptime Kuma /metrics endpoint
+    ├── viewer/                  web GUI: templ components, static/ (embedded)
     └── ws/                      WebSocket hub of GET /ws
 ```
 
@@ -45,6 +50,7 @@ service/
 ```bash
 cd service
 go test -race ./...
+go tool templ generate                  # after changing a .templ file
 go run ./cmd/uptime-kuma-topstatus      # reads .env from the working directory
 go run ./cmd/uptime-kuma-topstatus version
 ```
@@ -150,9 +156,36 @@ Every message is a JSON object `{"type": "...", "data": ...}`:
 
 The event names are those of the Socket.IO events. Messages from the client
 are ignored. Only same-origin connections are accepted. A client that cannot
-keep up is disconnected and has to reconnect. The React client of `frontend/`
-is not switched over: the viewer of phase 2
-([#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)) replaces it.
+keep up is disconnected and has to reconnect. The web GUI (see below) uses
+this endpoint; the React client of `frontend/` is not switched over.
+
+## Web GUI
+
+The web GUI is part of the binary (package `viewer`, phase 2 of the
+migration, [#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)).
+Pages are rendered with [templ](https://templ.guide) on the server;
+[htmx](https://htmx.org) reloads the parts of a page that changed.
+
+| Path | Content |
+|---|---|
+| `GET /` | Uptime Kuma view |
+| `GET /ui/uptime`, `GET /ui/mqtt` | fragments reloaded by htmx |
+| `GET /static/…` | CSS, JavaScript (htmx, `viewer.js`), favicons; embedded |
+
+`static/viewer.js` connects to `GET /ws`, shows the connection state and
+turns every message into the DOM event `tks:<type>` on `<body>`; a fragment
+reloads itself on its event, e.g. `hx-trigger="tks:metrics_update from:body"`.
+After a reconnect the service sends the current state, so the page is up to
+date again. The theme follows the system setting; the button in the header
+switches between light and dark and stores the choice in the browser.
+
+Times are shown in the time zone of the service (`TZ`). Static files are
+linked with a content hash (`?h=…`) and cached by the browser until they
+change.
+
+Generated code (`*_templ.go`) is committed; CI checks that it matches the
+`.templ` files. htmx is vendored as `static/htmx.min.js` (version 2.0.11,
+BSD Zero-Clause License).
 
 ## Docker image
 

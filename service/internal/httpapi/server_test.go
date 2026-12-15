@@ -5,6 +5,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -170,5 +171,29 @@ func TestHealth(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/health", nil))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("POST /api/health: %d", rec.Code)
+	}
+}
+
+func TestViewerRoutes(t *testing.T) {
+	viewerHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "viewer "+r.URL.Path)
+	})
+	handler := NewHandler(Deps{Logger: testLogger(t), Checker: health.NewChecker("test"), Viewer: viewerHandler})
+	for _, tc := range []struct {
+		target string
+		code   int
+		body   string
+	}{
+		{"/", http.StatusOK, "viewer /"},
+		{"/ui/uptime", http.StatusOK, "viewer /ui/uptime"},
+		{"/static/viewer.css", http.StatusOK, "viewer /static/viewer.css"},
+		{"/api/metrics/history", http.StatusOK, `{"count":0,"history":[]}` + "\n"},
+		{"/unknown", http.StatusNotFound, ""},
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.target, nil))
+		if rec.Code != tc.code || (tc.body != "" && rec.Body.String() != tc.body) {
+			t.Errorf("%s: %d %q", tc.target, rec.Code, rec.Body.String())
+		}
 	}
 }
