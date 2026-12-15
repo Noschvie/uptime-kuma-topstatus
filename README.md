@@ -1,6 +1,6 @@
 # Uptime Kuma Topstatus
 
-A production-ready Python application that retrieves monitoring metrics from Uptime Kuma and publishes them through a web GUI with real-time updates and MQTT.
+A Node.js application (Express, Socket.IO, React) that retrieves monitoring metrics from Uptime Kuma and publishes them through a web GUI with real-time updates and MQTT. A Go port of the backend is in progress in [`service/`](service/README.md) ([#4](https://github.com/Noschvie/uptime-kuma-topstatus/issues/4), [#5](https://github.com/Noschvie/uptime-kuma-topstatus/issues/5)).
 
 ## 📋 Features
 
@@ -60,11 +60,6 @@ UPTIME_KUMA_PASSWORD=your_uptime_password
 # Application Configuration
 WEB_PORT=5000
 POLL_INTERVAL=30
-USE_PRODUCTION_SERVER=true
-
-# Flask Secret Key (optional - automatically generated if not set)
-# Generate with: python -c "import secrets; print(secrets.token_hex(32))"
-FLASK_SECRET_KEY=your-random-secret-key-here
 ```
 
 ### Environment Variables
@@ -82,8 +77,6 @@ FLASK_SECRET_KEY=your-random-secret-key-here
 | `UPTIME_KUMA_PASSWORD` | Uptime Kuma password | ✅ Yes | - |
 | `WEB_PORT` | Web GUI port | ❌ No | 5000 |
 | `POLL_INTERVAL` | Polling interval in seconds | ❌ No | 30 |
-| `USE_PRODUCTION_SERVER` | Enable production mode | ❌ No | false |
-| `FLASK_SECRET_KEY` | Flask secret key | ❌ No | auto-generated |
 
 ## 📊 MQTT Output
 
@@ -152,12 +145,16 @@ uptime-kuma-topstatus/
 ├── .env.example        # Example configuration
 ├── .gitignore          # Git ignore file
 ├── README.md           # This file
-├── requirements.txt    # Python Dependencies
-├── main.py             # Main application
-├── templates/
-│   └── index.html      # Web GUI Template
-├── static/
-│   └── (CSS/JS)        # Static files
+├── package.json        # Node.js dependencies and scripts
+├── vite.config.js      # Frontend build (output: dist/)
+├── backend/src/        # Express server, Socket.IO, MQTT, pollers
+├── frontend/
+│   ├── index.html      # Vite entry
+│   ├── src/            # React dashboard
+│   └── static/         # Favicons, web manifest
+├── config/pfsense.json # pfSense instances
+├── service/            # Go port of the backend (in progress)
+├── tests/              # node --test
 └── logs/
     └── uptime-kuma-topstatus.log
 ```
@@ -287,15 +284,6 @@ ports:
 POLL_INTERVAL=60  # Every 60 seconds (recommended: 30-120)
 ```
 
-### Enable Production Mode
-
-```bash
-# .env
-USE_PRODUCTION_SERVER=true
-```
-
-**Note**: Production mode only changes logging behavior. The application uses Flask-SocketIO's built-in server (Werkzeug), which is well suited for up to 10 concurrent WebSocket clients.
-
 ### Reverse Proxy (Nginx)
 
 ```nginx
@@ -417,12 +405,6 @@ sudo ufw allow 5000/tcp
 # It should show: "Socket.IO connection established"
 ```
 
-### "RuntimeError: Cannot obtain socket from WSGI environment"
-
-**Cause**: This error occurred when Waitress was used as the WSGI server. Waitress does not support WebSockets.
-
-**Solution**: The current version uses Flask-SocketIO's built-in server (Werkzeug), which supports WebSockets. This error should no longer occur.
-
 ### No Data Visible
 
 ```bash
@@ -452,20 +434,6 @@ grep MQTT logs/uptime-kuma-topstatus.log
 ```
 
 ## 🔒 Security
-
-### Flask Secret Key
-
-The application uses a secret key for Flask's session handling (not currently used, but considered a best practice).
-
-```bash
-# Generate a secure key
-python -c "import secrets; print(secrets.token_hex(32))"
-
-# Add to .env
-FLASK_SECRET_KEY=<generated-key>
-```
-
-**Note**: If no key is set, one is generated automatically. In production, you should set a fixed key.
 
 ### HTTPS with Let's Encrypt
 
@@ -571,13 +539,13 @@ The application automatically logs:
 
 ```bash
 # Check current versions
-pip list --outdated
+npm outdated
+
+# Check for known vulnerabilities
+npm audit
 
 # Perform the update
-pip install --upgrade -r requirements.txt
-
-# Generate a new requirements.txt
-pip freeze > requirements.txt
+npm update
 ```
 
 ## 🚀 Production Deployment

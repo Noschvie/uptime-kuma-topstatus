@@ -162,8 +162,7 @@ const config = {
         broadcastThrottleMs: parseInt(process.env.TASMOTA_BROADCAST_THROTTLE_MS || '2000', 10)
     },
     pfsense: loadPfsenseConfig(),
-    pollInterval: parseInt(process.env.POLL_INTERVAL || '30', 10) * 1000,
-    useProductionServer: (process.env.USE_PRODUCTION_SERVER || 'false').toLowerCase() === 'true'
+    pollInterval: parseInt(process.env.POLL_INTERVAL || '30', 10) * 1000
 };
 
 function loadPfsenseConfig() {
