@@ -549,6 +549,98 @@ h4 {
     color: var(--faint);
 }
 
+/* Tasmota */
+.section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.table-card {
+    padding: 0;
+    overflow-x: auto;
+}
+
+.device-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.device-table th {
+    background: var(--accent-gradient);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.device-table th a {
+    display: block;
+    padding: 0.75rem 1rem;
+    color: #ffffff;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.device-table th a:hover,
+.device-table th a:focus-visible {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.device-table th span {
+    font-size: 0.625rem;
+    margin-left: 0.25rem;
+}
+
+.device-table td {
+    padding: 0.625rem 1rem;
+    border-bottom: 1px solid var(--border);
+}
+
+/* Narrow screens scroll the table; only the device name wraps */
+.device-table td:not(:first-child) {
+    white-space: nowrap;
+}
+
+.device-table td:first-child {
+    min-width: 8rem;
+}
+
+.device-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.device-table tbody tr:hover td {
+    background: var(--tile);
+}
+
+.device-table .numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.device-table td.numeric {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.device-table td a {
+    color: var(--accent);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.device-table td a:hover,
+.device-table td a:focus-visible {
+    text-decoration: underline;
+}
+
+.device-table td.empty {
+    text-align: center;
+    color: var(--faint);
+    padding: 1.5rem 1rem;
+}
+
 .footer {
     margin: 1rem 0;
     text-align: center;

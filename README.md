@@ -117,6 +117,7 @@ mqtt:
 |---|---|
 | `/` | Uptime Kuma dashboard |
 | `/pfsense` | pfSense dashboard |
+| `/tasmota` | Tasmota devices (sortable table, the IP address links to the web UI of the device) |
 | `GET /api/health` | 200 when started and connected to MQTT, else 503 |
 | `GET /api/metrics`, `GET /api/metrics/history` | last result, last 100 results |
 | `GET /api/mqtt/status` | MQTT connection state |

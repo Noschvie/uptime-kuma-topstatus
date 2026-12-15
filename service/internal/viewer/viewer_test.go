@@ -14,6 +14,7 @@ import (
 
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 )
 
@@ -301,5 +302,111 @@ func TestPfsenseFragmentStates(t *testing.T) {
 		"Package monitoring is disabled.", "No package updates available.")
 	if strings.Count(body, "Package update check unavailable") != 0 {
 		t.Error("disabled or current check reported as unavailable")
+	}
+}
+
+type fakeTasmota struct {
+	devices    []tasmota.Device
+	lastUpdate time.Time
+}
+
+func (f fakeTasmota) Devices() []tasmota.Device {
+	return append([]tasmota.Device(nil), f.devices...)
+}
+func (f fakeTasmota) LastUpdate() time.Time { return f.lastUpdate }
+
+var tasmotaDevices = fakeTasmota{
+	devices: []tasmota.Device{
+		{Hostname: "tasmota-02C2E4-0740", IPAddress: "192.168.1.92", DeviceName: "Wäschetrockner", Version: "16.0.0.7", Uptime: "8T15:20:15", UptimeSec: 746415},
+		{Hostname: "plug-b", IPAddress: "192.168.1.100", DeviceName: "Lampe", Version: "9.5.0", Uptime: "0T00:05:00", UptimeSec: 300},
+		{Hostname: "Alpha", IPAddress: "unknown", DeviceName: "<b>Bad</b>", Version: "14.2.0", Uptime: "1T00:00:00", UptimeSec: 86400},
+	},
+	lastUpdate: time.Date(2026, 12, 15, 13, 21, 33, 0, time.UTC),
+}
+
+func rowOrder(body string, names ...string) []int {
+	var pos []int
+	for _, n := range names {
+		pos = append(pos, strings.Index(body, n))
+	}
+	return pos
+}
+
+func increasing(pos []int) bool {
+	for i := range pos {
+		if pos[i] < 0 || (i > 0 && pos[i] <= pos[i-1]) {
+			return false
+		}
+	}
+	return true
+}
+
+func TestTasmotaPage(t *testing.T) {
+	v := New(Options{Tasmota: tasmotaDevices, Location: vienna})
+	res, body := get(t, v, "/tasmota")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status %d", res.StatusCode)
+	}
+	mustContain(t, body,
+		"<title>Tasmota · Uptime Kuma Topstatus</title>",
+		`<a href="/tasmota" class="tab active" aria-current="page">Tasmota</a>`,
+		`hx-trigger="tks:tasmota_devices_update from:body, every 60s"`,
+		`hx-get="/ui/tasmota?sort=hostname&amp;dir=asc"`,
+		"Devices: 3",
+		"Last update: 15.12.2026, 14:21:33",
+		// IP address as link to the web UI
+		`<a href="http://192.168.1.92/" target="_blank" rel="noopener noreferrer"`,
+		">192.168.1.92</a>",
+		"<td>unknown</td>", // no link without an IP address
+		"<td>Wäschetrockner</td>", "<td>16.0.0.7</td>", `<td class="numeric">8T15:20:15</td>`,
+		"&lt;b&gt;Bad&lt;/b&gt;",
+		`aria-sort="ascending"`,
+	)
+	// default: host name, case-insensitive
+	if !increasing(rowOrder(body, "<td>Alpha</td>", "<td>plug-b</td>", "<td>tasmota-02C2E4-0740</td>")) {
+		t.Error("not sorted by host name")
+	}
+}
+
+func TestTasmotaSorting(t *testing.T) {
+	v := New(Options{Tasmota: tasmotaDevices})
+	for _, tc := range []struct {
+		query string
+		order []string
+	}{
+		{"sort=uptime&dir=desc", []string{"8T15:20:15", "1T00:00:00", "0T00:05:00"}},
+		{"sort=uptime&dir=asc", []string{"0T00:05:00", "1T00:00:00", "8T15:20:15"}},
+		{"sort=ip&dir=asc", []string{">192.168.1.92<", ">192.168.1.100<", "<td>unknown</td>"}},
+		{"sort=version&dir=asc", []string{"<td>9.5.0</td>", "<td>14.2.0</td>", "<td>16.0.0.7</td>"}},
+		{"sort=name&dir=desc", []string{"<td>Wäschetrockner</td>", "<td>Lampe</td>", "<td>&lt;b&gt;Bad"}},
+		{"sort=bogus&dir=sideways", []string{"<td>Alpha</td>", "<td>plug-b</td>"}},
+	} {
+		_, body := get(t, v, "/ui/tasmota?"+tc.query)
+		if !strings.HasPrefix(body, `<section id="tasmota"`) {
+			t.Fatalf("%s: fragment starts with %.40q", tc.query, body)
+		}
+		if !increasing(rowOrder(body, tc.order...)) {
+			t.Errorf("%s: wrong order", tc.query)
+		}
+	}
+
+	// the sorted column links to the other direction
+	_, body := get(t, v, "/ui/tasmota?sort=uptime&dir=asc")
+	mustContain(t, body,
+		`hx-get="/ui/tasmota?sort=uptime&amp;dir=desc"`,
+		`hx-push-url="/tasmota?sort=uptime&amp;dir=desc"`,
+		`hx-get="/ui/tasmota?sort=hostname&amp;dir=asc"`,
+		`hx-get="/ui/tasmota?sort=uptime&amp;dir=asc"`, // reload keeps the sorting
+	)
+}
+
+func TestTasmotaEmpty(t *testing.T) {
+	_, body := get(t, New(Options{}), "/ui/tasmota")
+	mustContain(t, body, "Tasmota monitor not available", "Devices: 0", "Waiting for data…")
+
+	_, body = get(t, New(Options{Tasmota: fakeTasmota{}}), "/ui/tasmota")
+	mustContain(t, body, "No Tasmota device has reported within the teleperiod.")
+	if strings.Contains(body, "not available") {
+		t.Error("monitor reported as not available")
 	}
 }
