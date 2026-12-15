@@ -3,6 +3,7 @@ module github.com/noschvie/uptime-kuma-topstatus
 go 1.26.0
 
 require (
+	github.com/a-h/templ v0.3.1118
 	github.com/coder/websocket v1.8.16
 	github.com/eclipse/paho.golang v0.24.0
 	github.com/mochi-mqtt/server/v2 v2.7.9
@@ -11,7 +12,6 @@ require (
 
 require (
 	github.com/a-h/parse v0.0.42 // indirect
-	github.com/a-h/templ v0.3.1118 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cli/browser v1.3.0 // indirect
