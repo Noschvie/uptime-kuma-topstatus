@@ -22,7 +22,7 @@ var allKeys = []string{
 	"PFSENSE_API_KEY", "PFSENSE_POLL_INTERVAL_SECONDS", "PFSENSE_TIMEOUT_MS", "PFSENSE_CA_CERT_PATH",
 	"PFSENSE_TLS_INSECURE", "PFSENSE_MAIN_API_KEY",
 	"DDNS_HOSTNAME", "WAN_PFSENSE_INSTANCE", "PFSENSE_WAN_INTERFACE", "WAN_MONITOR_INTERVAL",
-	"DDNS_SYNC_TIMEOUT", "WAN_PUBLIC_IP_URL", "DDNS_DNS_SERVER", "WAN_STATE_FILE", "WAN_HISTORY_MAX",
+	"DDNS_SYNC_TIMEOUT", "WAN_PUBLIC_IP_URL", "DDNS_DNS_SERVER", "WAN_STATE_FILE", "WAN_HISTORY_MAX", "WAN_MQTT_TOPIC",
 }
 
 // required are the variables without default.
@@ -142,7 +142,8 @@ func TestWANConfig(t *testing.T) {
 	}
 	if cfg.WAN.Interval != 5*time.Minute || cfg.WAN.SyncTimeout != 15*time.Minute ||
 		cfg.WAN.Interface != "wan" || cfg.WAN.PublicIPURL != "https://api.ipify.org" ||
-		cfg.WAN.StateFile != "data/wan-monitor.json" || cfg.WAN.MaxHistory != 500 {
+		cfg.WAN.StateFile != "data/wan-monitor.json" || cfg.WAN.MaxHistory != 500 ||
+		cfg.WAN.MQTTTopic != "neunzehn/UptimeKumaTopstatus/wan" {
 		t.Fatalf("unexpected defaults: %+v", cfg.WAN)
 	}
 

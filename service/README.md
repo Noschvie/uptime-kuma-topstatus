@@ -30,7 +30,7 @@ The notes below on differences to Node.js are meant for the switch-over.
 | Remove React, Vite and the Node.js backend | done |
 | WAN and DDNS monitoring: backend, `GET /api/wan/*` ([#3](https://github.com/Noschvie/uptime-kuma-topstatus/issues/3)) | done |
 | WAN and DDNS monitoring: view `/wan` | done |
-| WAN and DDNS monitoring: notifications (MQTT events) | open |
+| WAN and DDNS monitoring: notifications (MQTT events) | done |
 
 ## Layout
 
@@ -190,6 +190,7 @@ never triggers a DDNS update or changes the firewall.
 | `DDNS_DNS_SERVER` | – | `host` or `host:port`; empty means the authoritative name servers of the zone |
 | `WAN_STATE_FILE` | `data/wan-monitor.json` | history, relative to the working directory (`/app`) |
 | `WAN_HISTORY_MAX` | `500` | stored sync records and events, each |
+| `WAN_MQTT_TOPIC` | `neunzehn/UptimeKumaTopstatus/wan` | base topic of the MQTT messages (see below) |
 
 Every poll asks the three sources in parallel: the pfSense WAN address
 (`GET /api/v2/status/interfaces` of the configured instance), the public
@@ -225,6 +226,33 @@ volume `/app/data`.
 |---|---|
 | `GET /api/wan/status` | `{"success", "status"}`: `sync`, `syncMessage`, `syncSince`, `pfsenseWan`, `publicIp`, `dns` (each `status`, `ip`, `lastSuccess`, `lastError`, `lastChange`), `current`, `lastChange`, `lastSync` |
 | `GET /api/wan/history?limit=n` | `{"success", "syncRecords", "events"}`, newest first; default 100, `0` = all |
+
+Notifications go through MQTT (there is no Apprise integration): every event
+is published once as JSON to `<WAN_MQTT_TOPIC>/event` (QoS 1, not retained),
+with `hostname`, `id`, `time`, `type`, `source`, `message` and, where they
+apply, `previousIp`, `newIp`, `recordId`, `durationSeconds`. Events raised
+while the broker is unreachable are queued (at most 100) and sent after the
+reconnect. After every poll the status is published retained to
+`<WAN_MQTT_TOPIC>/status`: `hostname`, `sync`, `syncMessage`, `syncSince`,
+`checkedAt`, `publicIp`, `dnsIp`, `pfsenseWanIp`, `lastChange`, `lastSync`,
+`lastSyncDurationSeconds`.
+
+A Home Assistant automation that notifies on a public IP change and on a
+delayed synchronization:
+
+```yaml
+trigger:
+  - platform: mqtt
+    topic: neunzehn/UptimeKumaTopstatus/wan/event
+condition:
+  - condition: template
+    value_template: "{{ trigger.payload_json.type in ['public_ip_changed', 'sync_completed', 'sync_delayed', 'source_unavailable'] }}"
+action:
+  - service: notify.notify
+    data:
+      title: "WAN / DDNS"
+      message: "{{ trigger.payload_json.message }}"
+```
 
 ## WebSocket
 

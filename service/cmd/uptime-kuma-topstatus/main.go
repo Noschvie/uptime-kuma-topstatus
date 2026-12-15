@@ -108,6 +108,7 @@ func run() int {
 	var kuma *uptimekuma.Poller
 	var tasmotaMonitor *tasmota.Monitor
 	var wanMonitor *wan.Monitor
+	var wanNotifier *wan.Notifier
 	hub := ws.NewHub(ws.Options{
 		Logger: logger,
 		Initial: func() []ws.Message {
@@ -137,6 +138,10 @@ func run() int {
 		OnStatus: func(s mqtt.Status) {
 			logger.Debug("MQTT status changed", logging.Any("status", s.Status))
 			hub.Broadcast(ws.TypeMQTTStatus, s)
+			if s.Connected {
+				// WAN events queued while the broker was unreachable
+				go wanNotifier.Flush()
+			}
 		},
 	})
 	if err != nil {
@@ -147,6 +152,8 @@ func run() int {
 		connected := mqttClient.Connected()
 		return connected, map[string]any{"mqttConnected": connected}
 	})
+	// Before Start, so OnStatus finds it.
+	wanNotifier = &wan.Notifier{MQTT: mqttClient, Topic: cfg.WAN.MQTTTopic, Logger: logger}
 	if err := mqttClient.Start(); err != nil {
 		logger.Error("failed to start MQTT", logging.Any("error", err))
 		return 1
@@ -197,11 +204,16 @@ func run() int {
 	}()
 
 	// WAN and DDNS monitoring (read-only), enabled by DDNS_HOSTNAME. The WAN
-	// address is read through the configured pfSense instance.
+	// address is read through the configured pfSense instance; events and
+	// the status go to MQTT (WAN_MQTT_TOPIC) for notifications.
 	wanOpts := wan.Options{
-		Config:   cfg.WAN,
-		Logger:   logger,
-		OnUpdate: func(s wan.Status) { hub.Broadcast(ws.TypeWANStatusUpdate, s) },
+		Config: cfg.WAN,
+		Logger: logger,
+		OnUpdate: func(s wan.Status) {
+			hub.Broadcast(ws.TypeWANStatusUpdate, s)
+			wanNotifier.Status(s)
+		},
+		OnEvent: func(e wan.Event) { wanNotifier.Event(cfg.WAN.Hostname, e) },
 	}
 	if cfg.WAN.PfsenseInstance != "" {
 		if c := pfsenseMonitor.Collector(cfg.WAN.PfsenseInstance); c != nil {

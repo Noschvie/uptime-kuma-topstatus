@@ -87,6 +87,9 @@ type WANConfig struct {
 	DNSServer  string
 	StateFile  string
 	MaxHistory int
+	// MQTTTopic is the base topic: events on <topic>/event, the status
+	// (retained) on <topic>/status.
+	MQTTTopic string
 }
 
 // requiredEnvVars must be set, as in the Node.js implementation.
@@ -170,6 +173,7 @@ func Load() (*Config, error) {
 		DNSServer:       strings.TrimSpace(v.str("DDNS_DNS_SERVER", "")),
 		StateFile:       v.str("WAN_STATE_FILE", "data/wan-monitor.json"),
 		MaxHistory:      v.greaterThan("WAN_HISTORY_MAX", 500, 0),
+		MQTTTopic:       strings.TrimSuffix(v.str("WAN_MQTT_TOPIC", "neunzehn/UptimeKumaTopstatus/wan"), "/"),
 	}
 	cfg.WAN.Enabled = cfg.WAN.Hostname != ""
 	if v.err == nil && cfg.MQTT.Keepalive > 65535 {
