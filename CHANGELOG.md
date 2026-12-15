@@ -9,6 +9,11 @@ Unreleased
 ----------
 
 ### Added
+- **Go service skeleton** (#4, phase 1 of the Go migration): `service/` holds the Go implementation of the backend, following the layout of phylax-syslog-service. It loads the existing configuration (`.env`, `config/pfsense.json`, `PFSENSE_INSTANCES` and the legacy `PFSENSE_*` variables) with strict validation, logs with slog, serves `GET /api/health` and shuts down gracefully. MQTT, the pollers, the REST API and the WebSocket follow; the Node.js implementation stays in production until then. Docker image `ghcr.io/noschvie/uptime-kuma-topstatus-service` (amd64, arm64, distroless). pfSense certificate verification can only be skipped explicitly (`tlsInsecureSkipVerify`, `PFSENSE_TLS_INSECURE`).
+- **GitHub workflows from phylax-syslog-service**: *Test* (Go: `go mod tidy -diff`, gofmt, vet, `go test -race`, image build; Node.js: tests and frontend build), *Docker Build & Push* for both images, *Create Release* with date versions `vYYYY.MM.DD` (updates CHANGELOG.md, merges development into main, tags and starts the image builds), *Cleanup GHCR Images*, Dependabot for npm, Go modules, Docker base images and actions, and a pull request template.
+
+### Changed
+- *Docker Build & Push* replaces *Build and Push Uptime Kuma Topstatus*: images are also built for `feature/**` branches and pull requests (without push), release tags use the date version (`v2026.12.15` → `2026.12.15`), SHA tags are `sha-<sha>`.
 - Show pfSense package update counts, affected versions, and the last successful check in the dashboard, including an explicit warning for stale results.
 - Monitor installed pfSense packages and available updates via the read-only REST API, exposing versions, counts, and the last successful check through the device API and Socket.IO.
 - Report package polling failures independently of system metrics while retaining the last successful result.
