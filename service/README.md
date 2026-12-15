@@ -28,6 +28,8 @@ The notes below on differences to Node.js are meant for the switch-over.
 | Viewer (templ + htmx): layout, theme, Uptime Kuma view | done |
 | Viewer: pfSense view | done |
 | Remove React, Vite and the Node.js backend | done |
+| WAN and DDNS monitoring: backend, `GET /api/wan/*` ([#3](https://github.com/Noschvie/uptime-kuma-topstatus/issues/3)) | done |
+| WAN and DDNS monitoring: view, notifications | open |
 
 ## Layout
 
@@ -43,6 +45,7 @@ service/
     ├── pfsense/                 pfSense REST API collector
     ├── uptimekuma/              poller of the Uptime Kuma /metrics endpoint
     ├── viewer/                  web GUI: templ components, static/ (embedded)
+    ├── wan/                     WAN and Dynamic DNS monitoring
     └── ws/                      WebSocket hub of GET /ws
 ```
 
@@ -167,6 +170,61 @@ Not ported: `GET /api/tasmota/metrics` (internal counters) and the
 highlighting (`TASMOTA_HIGHLIGHT*`, `TASMOTA_LOW_UPTIME_COLOR`,
 `TASMOTA_LINE_OPTION`; still accepted, without effect).
 
+## WAN and Dynamic DNS
+
+Read-only monitoring of the public IPv4 address and the Dynamic DNS record
+([#3](https://github.com/Noschvie/uptime-kuma-topstatus/issues/3)), for a
+firewall behind an upstream NAT router whose private WAN address does not
+change when the public one does. Enabled when `DDNS_HOSTNAME` is set. It
+never triggers a DDNS update or changes the firewall.
+
+| Variable | Default | |
+|---|---|---|
+| `DDNS_HOSTNAME` | – | fully qualified hostname, e.g. `myhome.duckdns.org` |
+| `WAN_PFSENSE_INSTANCE` | – | ID in `config/pfsense.json`; its WAN address is shown (no effect on the sync state) |
+| `PFSENSE_WAN_INTERFACE` | `wan` | internal name, description or hardware interface |
+| `WAN_MONITOR_INTERVAL` | `300` | seconds; every 60 s while a synchronization is pending |
+| `DDNS_SYNC_TIMEOUT` | `900` | seconds until a pending synchronization counts as delayed |
+| `WAN_PUBLIC_IP_URL` | `https://api.ipify.org` | answers with the address as plain text; asked over IPv4 only |
+| `DDNS_DNS_SERVER` | – | `host` or `host:port`; empty means the authoritative name servers of the zone |
+| `WAN_STATE_FILE` | `data/wan-monitor.json` | history, relative to the working directory (`/app`) |
+| `WAN_HISTORY_MAX` | `500` | stored sync records and events, each |
+
+Every poll asks the three sources in parallel: the pfSense WAN address
+(`GET /api/v2/status/interfaces` of the configured instance), the public
+address and the A record. The record is asked directly at the authoritative
+name servers (found via the NS records of the parent zones, cached for an
+hour), so the measured time is that of the provider and not of a resolver
+cache.
+
+A changed public address opens a *sync record* (detection time, previous and
+new address). It is completed when the record shows the new address, with
+the duration from the detection; the detection itself is up to one interval
+late. A mismatch without an observed change (e.g. at the first start) opens a
+record too. A failed request keeps the last valid value, marks the source
+`unavailable` and sets the state to `failed`: a pending record is neither
+completed nor reported as delayed until both values are verified again.
+
+| `sync` | Meaning |
+|---|---|
+| `synchronized` | the record contains the public address |
+| `pending` | mismatch for less than `DDNS_SYNC_TIMEOUT` |
+| `delayed` | mismatch for longer (the record gets `delayed: true`) |
+| `failed` | public address or record could not be read in this poll |
+| `unknown` | not polled yet |
+
+Events (`public_ip_changed`, `wan_ip_changed`, `dns_ip_changed`,
+`sync_completed`, `sync_delayed`, `source_unavailable`, `source_recovered`)
+are reported once per transition. Records and events are stored in
+`WAN_STATE_FILE` after every poll (atomically) and loaded at the start; an
+unreadable file is moved to `*.corrupt`. In Docker the file lies in the
+volume `/app/data`.
+
+| Path | Content |
+|---|---|
+| `GET /api/wan/status` | `{"success", "status"}`: `sync`, `syncMessage`, `syncSince`, `pfsenseWan`, `publicIp`, `dns` (each `status`, `ip`, `lastSuccess`, `lastError`, `lastChange`), `current`, `lastChange`, `lastSync` |
+| `GET /api/wan/history?limit=n` | `{"success", "syncRecords", "events"}`, newest first; default 100, `0` = all |
+
 ## WebSocket
 
 `GET /ws` replaces the Socket.IO connection of the Node.js implementation.
@@ -179,6 +237,7 @@ Every message is a JSON object `{"type": "...", "data": ...}`:
 | `pfsense_devices_update` | `{"devices": [...], "timestamp": "..."}` | on connect and after every pfSense poll |
 | `tasmota_devices_update` | as `GET /api/tasmota/devices`, without `success` | on connect and after changes (throttled) |
 | `mqtt_status` | as `GET /api/mqtt/status` | on connect and on every status change |
+| `wan_status_update` | `status` of `GET /api/wan/status` | on connect and after every WAN poll, if enabled |
 
 The event names are those of the Socket.IO events. Messages from the client
 are ignored. Only same-origin connections are accepted. A client that cannot
@@ -221,5 +280,7 @@ BSD Zero-Clause License).
 published as `ghcr.io/noschvie/uptime-kuma-topstatus-service`, built from
 `service/Dockerfile`: distroless, no shell, runs as UID 1000. The paths
 `/app/logs` and `/app/config/pfsense.json` are the same as in the former
-Node.js image, so the volumes of `docker-compose.yml` keep working. The Docker health check runs
+Node.js image, so the volumes of `docker-compose.yml` keep working.
+`/app/data` holds the WAN and DDNS history; mount a volume there (owned by UID
+1000) to keep it across container updates. The Docker health check runs
 `/uptime-kuma-topstatus healthcheck`.

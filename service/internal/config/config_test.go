@@ -21,6 +21,8 @@ var allKeys = []string{
 	"PFSENSE_CONFIG_FILE", "PFSENSE_INSTANCES", "PFSENSE_ENABLED", "PFSENSE_NAME", "PFSENSE_BASE_URL",
 	"PFSENSE_API_KEY", "PFSENSE_POLL_INTERVAL_SECONDS", "PFSENSE_TIMEOUT_MS", "PFSENSE_CA_CERT_PATH",
 	"PFSENSE_TLS_INSECURE", "PFSENSE_MAIN_API_KEY",
+	"DDNS_HOSTNAME", "WAN_PFSENSE_INSTANCE", "PFSENSE_WAN_INTERFACE", "WAN_MONITOR_INTERVAL",
+	"DDNS_SYNC_TIMEOUT", "WAN_PUBLIC_IP_URL", "DDNS_DNS_SERVER", "WAN_STATE_FILE", "WAN_HISTORY_MAX",
 }
 
 // required are the variables without default.
@@ -127,5 +129,41 @@ func TestEnvFile(t *testing.T) {
 	if cfg.MQTT.Broker != "from-file" || cfg.MQTT.Username != "quoted" || cfg.MQTT.Password != "single" ||
 		cfg.Web.Port != 7000 {
 		t.Fatalf("unexpected config from .env: %+v", cfg)
+	}
+}
+
+func TestWANConfig(t *testing.T) {
+	cfg, err := load(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.WAN.Enabled {
+		t.Fatal("WAN monitoring must be disabled without DDNS_HOSTNAME")
+	}
+	if cfg.WAN.Interval != 5*time.Minute || cfg.WAN.SyncTimeout != 15*time.Minute ||
+		cfg.WAN.Interface != "wan" || cfg.WAN.PublicIPURL != "https://api.ipify.org" ||
+		cfg.WAN.StateFile != "data/wan-monitor.json" || cfg.WAN.MaxHistory != 500 {
+		t.Fatalf("unexpected defaults: %+v", cfg.WAN)
+	}
+
+	cfg, err = load(t, map[string]string{
+		"DDNS_HOSTNAME": "home.duckdns.org.", "WAN_MONITOR_INTERVAL": "60", "DDNS_SYNC_TIMEOUT": "600",
+		"PFSENSE_ENABLED": "true", "PFSENSE_BASE_URL": "https://fw.example.com", "WAN_PFSENSE_INSTANCE": "pfsense-main",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.WAN.Enabled || cfg.WAN.Hostname != "home.duckdns.org" || cfg.WAN.Interval != time.Minute ||
+		cfg.WAN.SyncTimeout != 10*time.Minute || cfg.WAN.PfsenseInstance != "pfsense-main" {
+		t.Fatalf("unexpected config: %+v", cfg.WAN)
+	}
+
+	_, err = load(t, map[string]string{"DDNS_HOSTNAME": "home.duckdns.org", "WAN_PFSENSE_INSTANCE": "nope"})
+	if err == nil || !strings.Contains(err.Error(), "WAN_PFSENSE_INSTANCE") {
+		t.Fatalf("expected an error for an unknown instance, got %v", err)
+	}
+	_, err = load(t, map[string]string{"WAN_MONITOR_INTERVAL": "0"})
+	if err == nil {
+		t.Fatal("expected an error for WAN_MONITOR_INTERVAL=0")
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/noschvie/uptime-kuma-topstatus/internal/config"
@@ -19,6 +20,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/viewer"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/wan"
 )
 
 // Deps are the components the routes read from. A nil component answers
@@ -30,6 +32,7 @@ type Deps struct {
 	UptimeKuma UptimeKumaResults
 	Pfsense    PfsenseDevices
 	Tasmota    TasmotaDevices
+	WAN        WANMonitor
 	// WebSocket serves GET /ws (live events for the web GUI).
 	WebSocket http.Handler
 	// Viewer serves the web GUI on viewer.Routes.
@@ -40,6 +43,12 @@ type Deps struct {
 type PfsenseDevices interface {
 	Enabled() bool
 	Snapshots() []pfsense.Snapshot
+}
+
+// WANMonitor is the part of the WAN and DDNS monitor the routes use.
+type WANMonitor interface {
+	Status() wan.Status
+	History(limit int) wan.History
 }
 
 // TasmotaDevices is the part of the Tasmota monitor the routes use.
@@ -202,6 +211,36 @@ func NewHandler(deps Deps) http.Handler {
 			return
 		}
 		writeJSON(w, logger, http.StatusOK, map[string]any{"success": true, "device": device})
+	})
+
+	// GET /api/wan/status: {"success", "status"}; status.enabled is false
+	// without DDNS_HOSTNAME
+	mux.HandleFunc("GET /api/wan/status", func(w http.ResponseWriter, r *http.Request) {
+		if deps.WAN == nil {
+			writeJSON(w, logger, http.StatusServiceUnavailable, map[string]any{"success": false, "error": "WAN monitor not ready"})
+			return
+		}
+		writeJSON(w, logger, http.StatusOK, map[string]any{"success": true, "status": deps.WAN.Status()})
+	})
+
+	// GET /api/wan/history?limit=n: {"success", "syncRecords", "events"},
+	// newest first (default limit 100)
+	mux.HandleFunc("GET /api/wan/history", func(w http.ResponseWriter, r *http.Request) {
+		if deps.WAN == nil {
+			writeJSON(w, logger, http.StatusServiceUnavailable, map[string]any{"success": false, "error": "WAN monitor not ready"})
+			return
+		}
+		limit := 100
+		if raw := r.URL.Query().Get("limit"); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < 0 {
+				writeJSON(w, logger, http.StatusBadRequest, map[string]any{"success": false, "error": "limit must be a number >= 0 (0 = all)"})
+				return
+			}
+			limit = n
+		}
+		h := deps.WAN.History(limit)
+		writeJSON(w, logger, http.StatusOK, map[string]any{"success": true, "syncRecords": h.Records, "events": h.Events})
 	})
 
 	return mux

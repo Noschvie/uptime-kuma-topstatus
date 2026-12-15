@@ -3,7 +3,8 @@
 
 // Command uptime-kuma-topstatus is the Go service of Uptime Kuma Topstatus:
 // configuration, logging, the MQTT connection, the Uptime Kuma poller, the
-// pfSense collector, the Tasmota device list, the REST API, the WebSocket
+// pfSense collector, the Tasmota device list, the WAN and DDNS monitor, the
+// REST API, the WebSocket
 // (GET /ws), the web GUI (templ + htmx) and the graceful shutdown.
 package main
 
@@ -28,6 +29,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/uptimekuma"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/viewer"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/wan"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/ws"
 )
 
@@ -86,7 +88,8 @@ func run() int {
 		logging.Any("logLevel", cfg.LogLevel),
 		logging.Any("mqttBroker", cfg.MQTT.Broker),
 		logging.Any("webPort", cfg.Web.Port),
-		logging.Any("pfsenseInstances", len(cfg.Pfsense.Instances)))
+		logging.Any("pfsenseInstances", len(cfg.Pfsense.Instances)),
+		logging.Any("wanMonitoring", cfg.WAN.Enabled))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
@@ -104,6 +107,7 @@ func run() int {
 	var mqttClient *mqtt.Client
 	var kuma *uptimekuma.Poller
 	var tasmotaMonitor *tasmota.Monitor
+	var wanMonitor *wan.Monitor
 	hub := ws.NewHub(ws.Options{
 		Logger: logger,
 		Initial: func() []ws.Message {
@@ -118,6 +122,9 @@ func run() int {
 				ws.Message{Type: ws.TypePfsenseDevicesUpdate, Data: pfsenseUpdate(pfsenseMonitor.Snapshots())},
 				ws.Message{Type: ws.TypeTasmotaDevicesUpdate, Data: tasmotaUpdate(tasmotaMonitor.Devices())},
 				ws.Message{Type: ws.TypeMQTTStatus, Data: mqttClient.Status()})
+			if wanMonitor.Enabled() {
+				msgs = append(msgs, ws.Message{Type: ws.TypeWANStatusUpdate, Data: wanMonitor.Status()})
+			}
 			return msgs
 		},
 	})
@@ -189,9 +196,28 @@ func run() int {
 		})
 	}()
 
+	// WAN and DDNS monitoring (read-only), enabled by DDNS_HOSTNAME. The WAN
+	// address is read through the configured pfSense instance.
+	wanOpts := wan.Options{
+		Config:   cfg.WAN,
+		Logger:   logger,
+		OnUpdate: func(s wan.Status) { hub.Broadcast(ws.TypeWANStatusUpdate, s) },
+	}
+	if cfg.WAN.PfsenseInstance != "" {
+		if c := pfsenseMonitor.Collector(cfg.WAN.PfsenseInstance); c != nil {
+			wanOpts.Pfsense = c
+		}
+	}
+	wanMonitor = wan.New(wanOpts)
+	wanDone := make(chan struct{})
+	go func() {
+		defer close(wanDone)
+		wanMonitor.Run(pollCtx)
+	}()
+
 	httpServer := httpapi.NewServer(cfg, httpapi.Deps{
 		Logger: logger, Checker: checker, MQTT: mqttClient, UptimeKuma: kuma, Pfsense: pfsenseMonitor,
-		Tasmota: tasmotaMonitor, WebSocket: hub,
+		Tasmota: tasmotaMonitor, WAN: wanMonitor, WebSocket: hub,
 		Viewer: viewer.New(viewer.Options{
 			Logger: logger, Version: Version, UptimeKuma: kuma, MQTT: mqttClient, Pfsense: pfsenseMonitor,
 			Tasmota: tasmotaMonitor,
@@ -223,6 +249,7 @@ func run() int {
 	stopPolling()
 	<-pollDone
 	<-pfsenseDone
+	<-wanDone
 	tasmotaMonitor.Close()
 
 	// Shutdown does not close WebSocket connections

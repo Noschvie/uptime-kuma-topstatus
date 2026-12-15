@@ -178,3 +178,6 @@ Thumbs.db
 # Go build output (service/)
 service/uptime-kuma-topstatus
 *.exe
+
+# WAN monitoring history of a local run (go run in service/)
+service/data/
