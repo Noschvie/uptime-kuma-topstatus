@@ -81,7 +81,7 @@ func TestUptimePage(t *testing.T) {
 		"<title>Uptime Kuma · Uptime Kuma Topstatus</title>",
 		`hx-trigger="tks:metrics_update from:body"`,
 		`hx-trigger="tks:mqtt_status from:body"`,
-		"MQTT online",
+		`<span class="status-detail">online</span>`,
 		"Last update: 15.12.2026, 09:30:00", // local time
 		"Metrics time: 09:30:00",
 		`<p class="number total">8</p>`,
@@ -91,7 +91,10 @@ func TestUptimePage(t *testing.T) {
 		`<span class="status-percent">12.5%</span>`,
 		`<span class="status-percent">0.0%</span>`,
 		`aria-current="page"`,
-		"Uptime Kuma Topstatus v2026.12.15",
+		`<span class="status-version" title="Uptime Kuma Topstatus">v2026.12.15</span>`,
+		`<a class="tb-group" href="/" aria-current="page">Uptime Kuma</a>`,
+		`<a class="dr-item" href="/" aria-current="page">Uptime Kuma</a>`,
+		`<span class="ph-title">Uptime Kuma</span>`,
 	)
 	// every static file is linked with its content hash
 	for _, name := range []string{"viewer.css", "viewer.js", "theme.js", "htmx.min.js", "favicon.ico"} {
@@ -141,8 +144,8 @@ func TestMQTTFragment(t *testing.T) {
 		status mqtt.Status
 		want   string
 	}{
-		{mqtt.Status{Connected: true, Status: "connected"}, `class="badge on"`},
-		{mqtt.Status{Status: "reconnecting"}, "MQTT offline"},
+		{mqtt.Status{Connected: true, Status: "connected"}, `class="status-segment on"`},
+		{mqtt.Status{Status: "reconnecting"}, `<span class="status-detail">offline</span>`},
 	} {
 		_, body := get(t, New(Options{MQTT: fakeMQTT{tc.status}}), "/ui/mqtt")
 		mustContain(t, body, `id="mqtt-badge"`, tc.want, `title="MQTT: `+tc.status.Status+`"`)
@@ -155,7 +158,7 @@ func TestMissingComponents(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("status %d", res.StatusCode)
 	}
-	mustContain(t, body, "MQTT offline", "Uptime Kuma poller not available")
+	mustContain(t, body, `<span class="status-detail">offline</span>`, "Uptime Kuma poller not available")
 }
 
 func TestStatic(t *testing.T) {
@@ -248,7 +251,7 @@ func TestPfsensePage(t *testing.T) {
 	}
 	mustContain(t, body,
 		"<title>pfSense · Uptime Kuma Topstatus</title>",
-		`<a href="/pfsense" class="tab active" aria-current="page">pfSense</a>`,
+		`<a class="tb-group" href="/pfsense" aria-current="page">pfSense</a>`,
 		`hx-trigger="tks:pfsense_devices_update from:body"`,
 		"2 configured instances",
 		"<h3>Main firewall</h3>", "fw.example.lan",
@@ -350,7 +353,7 @@ func TestTasmotaPage(t *testing.T) {
 	}
 	mustContain(t, body,
 		"<title>Tasmota · Uptime Kuma Topstatus</title>",
-		`<a href="/tasmota" class="tab active" aria-current="page">Tasmota</a>`,
+		`<a class="tb-group" href="/tasmota" aria-current="page">Tasmota</a>`,
 		`hx-trigger="tks:tasmota_devices_update from:body, every 60s"`,
 		`hx-get="/ui/tasmota?sort=hostname&amp;dir=asc"`,
 		"Devices: 3",
@@ -451,7 +454,7 @@ func TestWANPage(t *testing.T) {
 	}
 	mustContain(t, body,
 		"<title>WAN / DDNS · Uptime Kuma Topstatus</title>",
-		`<a href="/wan" class="tab active" aria-current="page">WAN / DDNS</a>`,
+		`<a class="tb-group" href="/wan" aria-current="page">WAN / DDNS</a>`,
 		`hx-trigger="tks:wan_status_update from:body"`,
 		"home.duckdns.org · last check: 15.12.2026, 13:05:00",
 		"Synchronized",
