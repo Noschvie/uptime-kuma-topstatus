@@ -24,6 +24,7 @@ Unreleased
 - **GitHub workflows from phylax-syslog-service**: *Test* (Go: `go mod tidy -diff`, gofmt, vet, `go test -race`, image build; Node.js: tests and frontend build), *Docker Build & Push* for both images, *Create Release* with date versions `vYYYY.MM.DD` (updates CHANGELOG.md, merges development into main, tags and starts the image builds), *Cleanup GHCR Images*, Dependabot for npm, Go modules, Docker base images and actions, and a pull request template.
 
 ### Changed
+- WAN / DDNS view: the Dynamic DNS card shows only the hostname as subtitle (no "A record of …" and name server), so it fits on one line.
 - **Docker image and Compose use the Go service** (#5): `ghcr.io/noschvie/uptime-kuma-topstatus` is now built from `service/` (linux/amd64 and linux/arm64, distroless); the interim image `uptime-kuma-topstatus-service` is no longer published; `docker-compose.yml` builds `./service` and checks the health with the binary instead of curl. The volumes stay the same.
 - *Docker Build & Push* replaces *Build and Push Uptime Kuma Topstatus*: images are also built for `feature/**` branches and pull requests (without push), release tags use the date version (`v2026.12.15` → `2026.12.15`), SHA tags are `sha-<sha>`.
 - Show pfSense package update counts, affected versions, and the last successful check in the dashboard, including an explicit warning for stale results.

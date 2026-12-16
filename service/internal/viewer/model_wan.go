@@ -129,14 +129,12 @@ func (v *Viewer) wanView() wanView {
 	if s.PfsenseInstance != "" {
 		pfDetail = s.PfsenseInstance + " · interface " + s.Interface
 	}
-	dnsDetail := "A record of " + s.Hostname
 	wv.Sources = []wanSourceView{
 		v.wanSource("pfSense WAN IP", pfDetail, s.PfsenseWAN),
 		v.wanSource("Public IP", "As seen from the internet", s.PublicIP),
-		v.wanSource("Dynamic DNS IP", dnsDetail, s.DNS),
-	}
-	if s.DNS.Server != "" {
-		wv.Sources[2].Detail += " · " + s.DNS.Server
+		// Only the hostname, so the subtitle fits on one line; the name
+		// server stays in /api/wan/status.
+		v.wanSource("Dynamic DNS IP", s.Hostname, s.DNS),
 	}
 
 	lastChange, lastSync, duration := "None recorded", "None recorded", "—"
