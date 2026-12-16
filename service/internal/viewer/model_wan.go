@@ -245,3 +245,16 @@ func humanSeconds(n int) string {
 	}
 	return fmt.Sprintf("%d s", n)
 }
+
+// noticeKind is the notice colour of a sync state (the CSS class of its pill).
+func noticeKind(pill string) string {
+	switch pill {
+	case "online":
+		return "good"
+	case "pending":
+		return "warn"
+	case "unavailable":
+		return "bad"
+	}
+	return "info"
+}

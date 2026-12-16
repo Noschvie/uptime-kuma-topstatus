@@ -9,7 +9,7 @@ The service replaced the former Node.js implementation (Express, Socket.IO, Reac
 - ✅ Polls the Uptime Kuma `/metrics` endpoint (interval configurable)
 - 📊 Counts UP, DOWN, PENDING and MAINTENANCE
 - 🔄 Publishes the counts to MQTT (MQTT 5), with Last Will (`Online` / `Offline`, retained)
-- 🌐 Web dashboard rendered by the service (templ + htmx), live updates via WebSocket, light and dark theme
+- 🌐 Web dashboard rendered by the service (templ + htmx) in the look of the TasmoFleet design system, live updates via WebSocket, light / dark / auto theme, sized for the iPad
 - 🛡️ Optional pfSense monitoring of several firewalls, including package updates ([pfSense monitoring](docs/PFSENSE-MONITOR.md))
 - 🔌 List of the Tasmota devices that report to the same broker (name, version, host name, IP address, uptime)
 - 🐳 One static binary in a distroless image (amd64, arm64), non-root, healthcheck without curl
@@ -172,7 +172,7 @@ curl http://localhost:5000/api/mqtt/status
 curl http://localhost:5000/api/metrics
 ```
 
-The dashboard shows the state of the live connection and of MQTT in its header, and a warning when the last Uptime Kuma poll failed.
+The dashboard shows the state of the live connection and of MQTT in the status bar at the bottom, and a warning when the last Uptime Kuma poll failed. Its design follows TasmoFleet; see [docs/design/tasmofleet-reference.md](docs/design/tasmofleet-reference.md) for the reference version and the deviations.
 
 ## 🧪 Development
 
