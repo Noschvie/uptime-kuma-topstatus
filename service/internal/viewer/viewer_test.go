@@ -82,12 +82,13 @@ func TestUptimePage(t *testing.T) {
 		`hx-trigger="tks:metrics_update from:body"`,
 		`hx-trigger="tks:mqtt_status from:body"`,
 		`<span class="status-detail">online</span>`,
-		"Last update: 15.12.2026, 09:30:00", // local time
-		"Metrics time: 09:30:00",
+		`Last update: <span class="num">15.12.2026, 09:30:00</span>`, // local time
+		`Metrics time: <span class="num">09:30:00</span>`,
 		`<p class="number total">8</p>`,
 		`<p class="number uptime">87.5%</p>`,
 		`style="width: 87.5%;"`,
 		`<p class="status-value">7</p>`,
+		`<div class="status-card up active">`, `<div class="status-card maintenance">`,
 		`<span class="status-percent">12.5%</span>`,
 		`<span class="status-percent">0.0%</span>`,
 		`aria-current="page"`,
@@ -121,7 +122,7 @@ func TestUptimeFragmentWithoutData(t *testing.T) {
 	}
 	mustContain(t, body,
 		"Waiting for data…",
-		"Last poll failed: Uptime Kuma returned 401",
+		"<strong>Last poll failed</strong>Uptime Kuma returned 401",
 		`<p class="number total">0</p>`,
 		`<p class="number uptime">0%</p>`,
 		`<span class="status-percent">0%</span>`,

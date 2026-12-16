@@ -54,8 +54,8 @@ func (v uptimeView) UptimePercent() string {
 func (v uptimeView) Cards() []statusCard {
 	m, total := v.Metrics, v.Total()
 	return []statusCard{
-		{Kind: "up", Label: "Services UP", Value: m.UP, Total: total},
-		{Kind: "down", Label: "Services DOWN", Value: m.DOWN, Total: total},
+		{Kind: "up", Label: "Up", Value: m.UP, Total: total},
+		{Kind: "down", Label: "Down", Value: m.DOWN, Total: total},
 		{Kind: "maintenance", Label: "Maintenance", Value: m.MAINTENANCE, Total: total},
 		{Kind: "pending", Label: "Pending", Value: m.PENDING, Total: total},
 	}
