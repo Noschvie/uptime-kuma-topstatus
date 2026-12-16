@@ -456,13 +456,16 @@ func TestWANPage(t *testing.T) {
 		"home.duckdns.org · last check: 15.12.2026, 13:05:00",
 		"Synchronized",
 		"pfsense-main · interface wan",
-		"A record of home.duckdns.org · ns1.duckdns.org:53",
+		`<p class="subtitle">home.duckdns.org</p>`,
 		`<p class="wan-ip">192.168.8.2</p>`,
 		"DNS lookup of home.duckdns.org failed: &lt;timeout&gt;",
 		"3m 5s", "1h 2m", "Synchronized late", "Mismatch",
 		"Checked every 5 min (every minute while pending) · delayed after 15 min",
 		"Sync completed",
 	)
+	if strings.Contains(body, "A record of") || strings.Contains(body, "ns1.duckdns.org") {
+		t.Error("DNS subtitle must show the hostname only")
+	}
 }
 
 func TestWANDisabled(t *testing.T) {
