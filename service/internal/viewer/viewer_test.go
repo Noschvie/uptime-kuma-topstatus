@@ -358,7 +358,7 @@ func TestTasmotaPage(t *testing.T) {
 		`hx-trigger="tks:tasmota_devices_update from:body, every 60s"`,
 		`hx-get="/ui/tasmota?sort=hostname&amp;dir=asc"`,
 		"Devices: 3",
-		"Last update: 15.12.2026, 14:21:33",
+		`Last update: <span class="num">15.12.2026, 14:21:33</span>`,
 		// IP address as link to the web UI
 		`<a href="http://192.168.1.92/" target="_blank" rel="noopener noreferrer"`,
 		">192.168.1.92</a>",
@@ -460,7 +460,7 @@ func TestWANPage(t *testing.T) {
 		"home.duckdns.org · last check: 15.12.2026, 13:05:00",
 		"Synchronized",
 		"pfsense-main · interface wan",
-		`<p class="subtitle">home.duckdns.org</p>`,
+		`<p class="device-host">home.duckdns.org</p>`,
 		`<p class="wan-ip">192.168.8.2</p>`,
 		"DNS lookup of home.duckdns.org failed: &lt;timeout&gt;",
 		"3m 5s", "1h 2m", "Synchronized late", "Mismatch",

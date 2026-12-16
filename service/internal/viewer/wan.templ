@@ -17,42 +17,41 @@ templ wanSection(v wanView) {
 		hx-trigger="tks:wan_status_update from:body"
 		hx-swap="outerHTML"
 	>
-		<div class="card section-header">
-			<div class="section-title">
-				<div>
-					<h2>WAN / Dynamic DNS</h2>
-					<p class="subtitle">
-						if v.Enabled {
-							{ v.Hostname } · last check: { v.CheckedAt }
-						} else {
-							Public IP and Dynamic DNS synchronization
-						}
-					</p>
-				</div>
-				if v.Enabled {
-					@statusPill(v.Sync, v.SyncLabel)
-				}
-			</div>
-			if v.Enabled && v.SyncMessage != "" {
-				<p class="wan-sync-message">
-					{ v.SyncMessage }
-					if v.SyncSince != "" {
-						<span>· since { v.SyncSince }</span>
+		<div class="page-heading">
+			<div>
+				<h1>WAN / Dynamic DNS</h1>
+				<p class="subtitle">
+					if v.Enabled {
+						{ v.Hostname } · last check: { v.CheckedAt }
+					} else {
+						Public IP and Dynamic DNS synchronization
 					}
 				</p>
+			</div>
+			if v.Enabled {
+				@statusPill(v.Sync, v.SyncLabel)
 			}
 		</div>
+		if v.Enabled && v.SyncMessage != "" {
+			<p class={ "notice", "wan-sync-message", noticeKind(v.Sync) }>
+				{ v.SyncMessage }
+				if v.SyncSince != "" {
+					<span>· since { v.SyncSince }</span>
+				}
+			</p>
+		}
 		if !v.Available {
-			<p class="alert" role="status">WAN monitor not available</p>
+			<p class="notice bad" role="status">WAN monitor not available</p>
 		} else if !v.Enabled {
-			<p class="notice">WAN and Dynamic DNS monitoring is disabled. Set DDNS_HOSTNAME (and optionally WAN_PFSENSE_INSTANCE) to enable it.</p>
+			<p class="notice info">WAN and Dynamic DNS monitoring is disabled. Set DDNS_HOSTNAME (and optionally WAN_PFSENSE_INSTANCE) to enable it.</p>
 		} else {
 			<div class="device-list wan-sources">
 				for _, s := range v.Sources {
 					@wanSourceCard(s)
 				}
 			</div>
-			<div class="card">
+			<div class="panel">
+				<h2>Synchronization</h2>
 				<div class="metrics">
 					for _, m := range v.Summary {
 						<div class="metric">
@@ -63,82 +62,86 @@ templ wanSection(v wanView) {
 				</div>
 				<p class="package-time">{ v.Settings }</p>
 			</div>
-			<div class="card table-card">
-				<h3 class="table-title">IP changes and synchronizations</h3>
-				<table class="device-table">
-					<thead>
-						<tr>
-							<th scope="col">Detected</th>
-							<th scope="col">Trigger</th>
-							<th scope="col">Previous IP</th>
-							<th scope="col">New IP</th>
-							<th scope="col">Result</th>
-							<th scope="col">DNS updated</th>
-							<th scope="col" class="numeric">Duration</th>
-						</tr>
-					</thead>
-					<tbody>
-						for _, r := range v.Records {
+			<div class="panel table-panel">
+				<h2 class="table-title">IP changes and synchronizations</h2>
+				<div class="table-scroll">
+					<table class="device-table">
+						<thead>
 							<tr>
-								<td>{ r.DetectedAt }</td>
-								<td>{ r.Trigger }</td>
-								<td class="mono">{ r.PreviousIP }</td>
-								<td class="mono">{ r.NewIP }</td>
-								<td><span class={ "pill", r.Result }>{ r.ResultText }</span></td>
-								<td>{ r.SyncedAt }</td>
-								<td class="numeric">{ r.Duration }</td>
+								<th scope="col">Detected</th>
+								<th scope="col">Trigger</th>
+								<th scope="col">Previous IP</th>
+								<th scope="col">New IP</th>
+								<th scope="col">Result</th>
+								<th scope="col">DNS updated</th>
+								<th scope="col" class="numeric">Duration</th>
 							</tr>
-						}
-						if len(v.Records) == 0 {
-							<tr>
-								<td colspan="7" class="empty">No public IP change recorded yet.</td>
-							</tr>
-						}
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							for _, r := range v.Records {
+								<tr>
+									<td class="time">{ r.DetectedAt }</td>
+									<td>{ r.Trigger }</td>
+									<td class="mono">{ r.PreviousIP }</td>
+									<td class="mono">{ r.NewIP }</td>
+									<td><span class={ "pill", r.Result }>{ r.ResultText }</span></td>
+									<td class="time">{ r.SyncedAt }</td>
+									<td class="numeric">{ r.Duration }</td>
+								</tr>
+							}
+							if len(v.Records) == 0 {
+								<tr>
+									<td colspan="7" class="empty">No public IP change recorded yet.</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
 			</div>
-			<div class="card table-card">
-				<h3 class="table-title">Events</h3>
-				<table class="device-table">
-					<thead>
-						<tr>
-							<th scope="col">Time</th>
-							<th scope="col">Event</th>
-							<th scope="col">Details</th>
-						</tr>
-					</thead>
-					<tbody>
-						for _, e := range v.Events {
+			<div class="panel table-panel">
+				<h2 class="table-title">Events</h2>
+				<div class="table-scroll">
+					<table class="device-table">
+						<thead>
 							<tr>
-								<td>{ e.Time }</td>
-								<td><span class={ "pill", e.Kind }>{ e.Label }</span></td>
-								<td>{ e.Message }</td>
+								<th scope="col">Time</th>
+								<th scope="col">Event</th>
+								<th scope="col">Details</th>
 							</tr>
-						}
-						if len(v.Events) == 0 {
-							<tr>
-								<td colspan="3" class="empty">No events yet.</td>
-							</tr>
-						}
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							for _, e := range v.Events {
+								<tr>
+									<td class="time">{ e.Time }</td>
+									<td><span class={ "pill", e.Kind }>{ e.Label }</span></td>
+									<td>{ e.Message }</td>
+								</tr>
+							}
+							if len(v.Events) == 0 {
+								<tr>
+									<td colspan="3" class="empty">No events yet.</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
 			</div>
 		}
 	</section>
 }
 
 templ wanSourceCard(s wanSourceView) {
-	<article class="card device">
+	<article class="panel device">
 		<header class="device-header">
 			<div>
 				<h3>{ s.Label }</h3>
-				<p class="subtitle">{ s.Detail }</p>
+				<p class="device-host">{ s.Detail }</p>
 			</div>
 			@statusPill(s.Status, s.StatusLabel)
 		</header>
 		<p class="wan-ip">{ s.IP }</p>
 		if s.Error != "" {
-			<p class="alert">{ s.Error }</p>
+			<p class="notice bad">{ s.Error }</p>
 		}
 		<footer class="device-footer">
 			<div>Last success: { s.LastSuccess }</div>

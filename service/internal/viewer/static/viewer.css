@@ -434,28 +434,12 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 .status-version { padding-left: 16px; border-left: 1px solid var(--line); font-family: var(--font-mono), monospace; white-space: nowrap; }
 
 /* ---------------------------------------------------------------------------
- * Views. Transitional: the components of the four views keep their layout
- * and use the tokens above; they move to the TasmoFleet components in the
- * next steps of #23.
+ * Views: TasmoFleet components (panels, notices, badges, tables) and the
+ * parts of the four views. Deviations: docs/design/tasmofleet-reference.md.
  * ------------------------------------------------------------------------- */
 
 .page-body :where(h1, h2, h3, h4, p, ul) { margin: 0; padding: 0; }
 .subtitle { color: var(--muted); font-size: var(--fs-ui); }
-
-.card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 0.75rem;
-    margin-bottom: 1rem;
-}
-
-.card h2 {
-    font-size: 1.125rem;
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-}
 
 /* Page heading: the title of the view and its secondary line */
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 16px; }
@@ -597,164 +581,57 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
     .status-card { padding: 12px 14px; }
 }
 
-/* WAN / DDNS (transitional until step 3 of #23) */
-.alert {
-    margin-bottom: 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.5rem;
-    background: var(--warn-soft);
-    color: var(--warn);
-    font-size: 0.875rem;
-}
-
-.card h3 {
-    font-size: 1.125rem;
-    font-weight: 600;
-}
-
-.section-header h2 {
-    margin-bottom: 0.25rem;
-}
-
-.wan-sync-message {
-    margin-top: 0.5rem;
-    font-size: 0.875rem;
-    color: var(--muted);
-}
-
-.wan-sync-message span {
-    color: var(--subtle);
-}
-
-.wan-ip {
-    font-size: 1.5rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    margin-bottom: 0.75rem;
-}
-
-.metric strong.wan-value {
-    font-size: 1rem;
-}
-
-.table-title {
-    padding: 1rem 1rem 0.75rem;
-}
-
-.wan-sources {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-}
-
-.device-table td.mono {
-    font-variant-numeric: tabular-nums;
-}
-
-/* Tasmota */
-.section-title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-}
-
-/* .card.table-card: also against the padding of .card on wide screens */
-.card.table-card {
-    padding: 0;
-    overflow-x: auto;
-}
-
-.device-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.875rem;
-}
-
+/* Tables (Tasmota, WAN history): the TasmoFleet data table in a panel */
+.table-panel { overflow: hidden; padding: 0; }
+.table-panel > .table-title { margin: 0; padding: 15px 19px 11px; }
+.table-scroll { overflow-x: auto; }
+.device-table { width: 100%; border-collapse: collapse; font-size: var(--fs-meta); }
 .device-table th {
-    background: var(--accent);
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-soft);
+    color: var(--muted);
+    font-size: var(--fs-badge);
+    font-weight: 500;
+    letter-spacing: .06em;
     text-align: left;
     white-space: nowrap;
 }
-
-/* Header cells without a sort link */
-.device-table th:not(:has(> a)) {
-    padding: 0.75rem 1rem;
-    color: var(--on-accent);
-    font-weight: 600;
+.device-table th a { display: flex; min-height: 20px; align-items: center; gap: 4px; margin: -9px -12px; padding: 9px 12px; color: inherit; }
+.device-table th.numeric a { justify-content: flex-end; }
+.device-table th[aria-sort] a { color: var(--ink); }
+.device-table th span { color: var(--accent-fg); font-size: 9px; }
+.device-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+/* Narrow screens scroll the table; only the first column wraps */
+.device-table td:not(:first-child) { white-space: nowrap; }
+.device-table td:first-child { min-width: 8rem; }
+.device-table tbody tr:last-child td { border-bottom: 0; }
+.device-table .numeric { text-align: right; }
+/* dates, durations and counts: page font, weight 500 */
+.device-table td.numeric, .device-table td.time { font-weight: 500; font-variant-numeric: tabular-nums; }
+.device-table td.time { color: var(--muted); }
+.device-table td.mono { font-family: var(--font-mono), monospace; }
+.device-table td a { color: var(--accent-fg); font-weight: 500; }
+.device-table td.empty { padding: 24px 12px; color: var(--subtle); text-align: center; white-space: normal; }
+@media (hover: hover) {
+    .device-table tbody tr:hover { background: var(--surface-soft); }
+    .device-table th a:hover { color: var(--ink); }
+    .device-table td a:hover { text-decoration: underline; }
+}
+/* iPad and phone: 44 px rows and sort links */
+@media (max-width: 74.99rem) {
+    .device-table td { padding-top: 13px; padding-bottom: 13px; }
+    .device-table th:has(a) { padding-top: 0; padding-bottom: 0; }
+    .device-table th a { min-height: 44px; margin: 0 -12px; padding: 0 12px; }
+    .device-table td a { display: inline-block; margin: -13px 0; padding: 13px 0; }
 }
 
-.device-table th a {
-    display: block;
-    padding: 0.75rem 1rem;
-    color: var(--on-accent);
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.device-table th a:hover,
-.device-table th a:focus-visible {
-    background: rgba(255, 255, 255, 0.12);
-}
-
-.device-table th span {
-    font-size: 0.625rem;
-    margin-left: 0.25rem;
-}
-
-.device-table td {
-    padding: 0.625rem 1rem;
-    border-bottom: 1px solid var(--line);
-}
-
-/* Narrow screens scroll the table; only the device name wraps */
-.device-table td:not(:first-child) {
-    white-space: nowrap;
-}
-
-.device-table td:first-child {
-    min-width: 8rem;
-}
-
-.device-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-.device-table tbody tr:hover td {
-    background: var(--surface-soft);
-}
-
-.device-table .numeric {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-.device-table td.numeric {
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.device-table td a {
-    color: var(--accent-fg);
-    font-weight: 500;
-    text-decoration: none;
-}
-
-.device-table td a:hover,
-.device-table td a:focus-visible {
-    text-decoration: underline;
-}
-
-.device-table td.empty {
-    text-align: center;
-    color: var(--subtle);
-    padding: 1.5rem 1rem;
-}
-
-
-@media (min-width: 640px) {
-    .card { padding: 1.5rem; margin-bottom: 2rem; }
-    .card h3 { font-size: 1.25rem; }
-    .card h2 { font-size: 1.5rem; margin-bottom: 1rem; }
-}
+/* WAN / DDNS */
+.notice.good { border-color: var(--good-soft); background: var(--good-soft); color: var(--good); }
+.wan-sync-message span { opacity: .85; }
+.wan-sources { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.wan-ip { margin-bottom: 12px; font-family: var(--font-mono), monospace; font-size: var(--fs-word); font-weight: 500; }
+.metric strong.wan-value { font-size: var(--fs-base); }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::after { animation: none !important; transition: none !important; }
