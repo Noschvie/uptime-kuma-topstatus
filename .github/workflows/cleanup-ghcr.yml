@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [uptime-kuma-topstatus, uptime-kuma-topstatus-service]
+        package: [uptime-kuma-topstatus]
 
     steps:
       - name: Delete SHA-tagged image versions

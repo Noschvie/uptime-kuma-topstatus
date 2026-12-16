@@ -306,8 +306,7 @@ BSD Zero-Clause License).
 
 ## Docker image
 
-`ghcr.io/noschvie/uptime-kuma-topstatus` (linux/amd64, linux/arm64), also
-published as `ghcr.io/noschvie/uptime-kuma-topstatus-service`, built from
+`ghcr.io/noschvie/uptime-kuma-topstatus` (linux/amd64, linux/arm64), built from
 `service/Dockerfile`: distroless, no shell, runs as UID 1000. The paths
 `/app/logs` and `/app/config/pfsense.json` are the same as in the former
 Node.js image, so the volumes of `docker-compose.yml` keep working.
