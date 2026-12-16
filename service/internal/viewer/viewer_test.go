@@ -481,3 +481,18 @@ func TestWANDisabled(t *testing.T) {
 		Sync: wan.SyncUnknown, PfsenseWAN: wan.Source{Status: wan.SourceDisabled}}}}), "/ui/wan")
 	mustContain(t, body, "Set WAN_PFSENSE_INSTANCE", "No public IP change recorded yet.", "No events yet.", "Not checked yet")
 }
+
+// The fonts are declared with hashed URLs, so browsers cache them; plain
+// URLs were fetched again on every navigation and made the page flicker.
+func TestFontsUseHashedURLs(t *testing.T) {
+	v := New(Options{})
+	_, body := get(t, v, "/")
+	for _, name := range []string{"geist-latin.woff2", "geist-mono-latin.woff2"} {
+		hashed := "/static/" + name + "?h=" + v.hashes[name]
+		mustContain(t, body, `<link rel="preload" href="`+hashed+`"`, `src:url("`+hashed+`")`)
+	}
+	_, css := get(t, v, "/static/viewer.css")
+	if strings.Contains(css, "woff2") {
+		t.Error("viewer.css still references a font file by its plain URL")
+	}
+}

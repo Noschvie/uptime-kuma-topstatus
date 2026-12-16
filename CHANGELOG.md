@@ -41,6 +41,7 @@ Unreleased
 - Leftovers of the former Flask implementation (#4): `USE_PRODUCTION_SERVER` and `FLASK_SECRET_KEY` (in `.env.example`, README and the unused Node.js config field), the unused template `frontend/templates/index.html` with `frontend/static/js/socket.io.min.js` and the `scripts/download-libs.*` scripts that downloaded it, and the outdated guides `docs/FAVICON-SETUP.md` and `docs/LOG-PERMISSION-FIX.md`. The README describes the Node.js project structure and npm commands instead of Python.
 
 ### Fixed
+- **Viewer no longer flickers on navigation**: the Geist fonts were referenced from `viewer.css` by their plain URLs, which the service serves with `Cache-Control: no-cache`, while the preload used the hashed URL. Every page load (e.g. clicking "Uptime Kuma" again) fetched the fonts anew and swapped them in after the first paint. The `@font-face` rules now sit in the page head with the hashed, immutable URLs, the same ones that are preloaded.
 - MQTT: a subscription made by a message handler while the client was connecting (e.g. on a retained message) was only registered and reached the broker after the next reconnect.
 
 Example entry

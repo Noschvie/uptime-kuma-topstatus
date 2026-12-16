@@ -20,6 +20,8 @@ templ layout(l layoutData, title string) {
 			<meta name="color-scheme" content="light dark"/>
 			<title>{ title } · Uptime Kuma Topstatus</title>
 			<link rel="preload" href={ l.asset("geist-latin.woff2") } as="font" type="font/woff2" crossorigin/>
+			<link rel="preload" href={ l.asset("geist-mono-latin.woff2") } as="font" type="font/woff2" crossorigin/>
+			@fontFaces(l)
 			<link rel="icon" type="image/x-icon" href={ l.asset("favicon.ico") }/>
 			<link rel="icon" type="image/png" sizes="32x32" href={ l.asset("favicon-32x32.png") }/>
 			<link rel="icon" type="image/png" sizes="16x16" href={ l.asset("favicon-16x16.png") }/>
@@ -199,4 +201,12 @@ templ mqttBadge(m mqttView) {
 			<span class="status-detail">offline</span>
 		}
 	</span>
+}
+
+// fontFaces declares the fonts with the hashed URLs of l.asset, so they are
+// cached as immutable and preload and @font-face name the same URL. With
+// the plain URLs in viewer.css every navigation fetched the fonts again and
+// swapped them in after the first paint, which made the page flicker.
+templ fontFaces(l layoutData) {
+	@templ.Raw("<style>" + fontFaceCSS(l.asset) + "</style>")
 }
