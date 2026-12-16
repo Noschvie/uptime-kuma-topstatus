@@ -19,14 +19,16 @@ templ pfsenseSection(v pfsenseView) {
 		hx-trigger="tks:pfsense_devices_update from:body"
 		hx-swap="outerHTML"
 	>
-		<div class="card section-header">
-			<h2>pfSense Monitoring</h2>
-			<p class="subtitle">{ v.InstancesText() }</p>
+		<div class="page-heading">
+			<div>
+				<h1>pfSense</h1>
+				<p class="subtitle">{ v.InstancesText() }</p>
+			</div>
 		</div>
 		if !v.Available {
-			<p class="alert" role="status">pfSense collector not available</p>
+			<p class="notice bad" role="status">pfSense collector not available</p>
 		} else if !v.Enabled {
-			<p class="notice">pfSense monitoring is disabled. Configure config/pfsense.json or the legacy single-instance settings.</p>
+			<p class="notice info">pfSense monitoring is disabled. Configure config/pfsense.json or the legacy single-instance settings.</p>
 		}
 		<div class="device-list">
 			for _, d := range v.Devices {
@@ -37,16 +39,16 @@ templ pfsenseSection(v pfsenseView) {
 }
 
 templ deviceCard(d deviceView) {
-	<article class="card device">
+	<article class="panel device">
 		<header class="device-header">
 			<div>
 				<h3>{ d.Name }</h3>
-				<p class="subtitle">{ d.Hostname }</p>
+				<p class="device-host">{ d.Hostname }</p>
 			</div>
 			@statusPill(d.Status, d.StatusLabel)
 		</header>
 		if d.LastError != "" {
-			<p class="alert">{ d.LastError }</p>
+			<p class="notice bad">{ d.LastError }</p>
 		}
 		if len(d.Metrics) > 0 {
 			<div class="metrics">
@@ -71,14 +73,14 @@ templ packagesSection(p packagesView) {
 			@statusPill(p.Status, p.StatusLabel)
 		</div>
 		if p.Error != "" {
-			<p class="alert">{ p.Error }</p>
+			<p class="notice bad">{ p.Error }</p>
 		}
 		if p.Disabled {
-			<p class="notice">Package monitoring is disabled.</p>
+			<p class="notice info">Package monitoring is disabled.</p>
 		}
 		if p.HasData {
 			if p.Stale {
-				<p class="notice stale">Showing results from the last successful check, not the current status.</p>
+				<p class="notice warn">Showing results from the last successful check, not the current status.</p>
 			}
 			<div class="package-summary">
 				<div><span>Installed packages</span><strong>{ strconv.Itoa(p.Total) }</strong></div>
@@ -94,7 +96,7 @@ templ packagesSection(p packagesView) {
 					}
 				</ul>
 			} else if !p.Stale {
-				<p class="notice">No package updates available.</p>
+				<p class="empty-hint">No package updates available.</p>
 			}
 		}
 		<p class="package-time">Last successful package check: { p.LastCheck }</p>
@@ -103,7 +105,7 @@ templ packagesSection(p packagesView) {
 
 templ statusPill(status, label string) {
 	<span class={ "pill", status }>
-		<span class="dot"></span>
+		<span class="dot" aria-hidden="true"></span>
 		{ label }
 	</span>
 }
