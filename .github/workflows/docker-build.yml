@@ -27,11 +27,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Go service (service/). Published under the name of the former
-          # Node.js image and, for those who tested the Go service early,
-          # under its interim name uptime-kuma-topstatus-service.
+          # Go service (service/), published under the name of the former
+          # Node.js image.
           - image: noschvie/uptime-kuma-topstatus
-            extra_image: noschvie/uptime-kuma-topstatus-service
             context: service
             platforms: linux/amd64,linux/arm64
     permissions:
@@ -65,9 +63,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: |
-            ${{ env.REGISTRY }}/${{ matrix.image }}
-            ${{ env.REGISTRY }}/${{ matrix.extra_image }}
+          images: ${{ env.REGISTRY }}/${{ matrix.image }}
           # Release tags: v2026.12.01 -> 2026.12.01, v2026.12.01.1 -> 2026.12.01.1
           # (type=match instead of type=semver: date versions with leading zeros
           # are not valid SemVer)

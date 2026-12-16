@@ -62,7 +62,7 @@ jobs:
         with:
           context: ./service
           push: false
-          tags: uptime-kuma-topstatus-service:test
+          tags: uptime-kuma-topstatus:test
           cache-from: type=gha,scope=go-service-test
           cache-to: type=gha,mode=max,scope=go-service-test
           build-args: |
