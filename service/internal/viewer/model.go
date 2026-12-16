@@ -79,3 +79,12 @@ func trimmedPercent(n, total int) string {
 func round1(n, total int) float64 {
 	return math.Round(float64(n)*1000/float64(total)) / 10
 }
+
+// fontFaceCSS is the @font-face rules of Geist and Geist Mono with the
+// hashed asset URLs (the URLs are generated from file names, not input).
+func fontFaceCSS(asset func(string) string) string {
+	return `@font-face{font-family:"Geist";font-style:normal;font-weight:400 700;font-display:swap;src:url("` +
+		asset("geist-latin.woff2") + `") format("woff2")}` +
+		`@font-face{font-family:"Geist Mono";font-style:normal;font-weight:400 500;font-display:swap;src:url("` +
+		asset("geist-mono-latin.woff2") + `") format("woff2")}`
+}

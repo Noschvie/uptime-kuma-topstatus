@@ -10,21 +10,10 @@
  * sized for the iPad (#23). Fonts: Geist (geist-OFL.txt).
  */
 
-@font-face {
-    font-family: "Geist";
-    font-style: normal;
-    font-weight: 400 700;
-    font-display: swap;
-    src: url("geist-latin.woff2") format("woff2");
-}
-
-@font-face {
-    font-family: "Geist Mono";
-    font-style: normal;
-    font-weight: 400 500;
-    font-display: swap;
-    src: url("geist-mono-latin.woff2") format("woff2");
-}
+/* @font-face for Geist and Geist Mono is in the <head> of layout.templ, so
+   the font URLs carry their content hash like every other asset: browsers
+   keep them cached instead of fetching them again on every page, which
+   swapped the font after each navigation (flicker). */
 
 :root {
     color-scheme: light;
