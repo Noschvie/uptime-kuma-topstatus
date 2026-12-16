@@ -2,34 +2,444 @@
  * SPDX-FileCopyrightText: 2026 Noschvie
  * SPDX-License-Identifier: AGPL-3.0-or-later
  *
- * Styles of the viewer. Colors follow the React dashboard; dark theme via
- * prefers-color-scheme or the toggle (html[data-theme]).
+ * Styles of the viewer. Design tokens, shell, theme menu, phone drawer and
+ * status bar follow the TasmoFleet design system (reference version 0.60.0)
+ * and are taken from the Phylax Syslog Viewer
+ * (github.com/Noschvie/phylax-syslog-service, viewer/internal/web/static/
+ * app.css, AGPL-3.0-or-later). Deviation: the content is capped at 1200 px,
+ * sized for the iPad (#23). Fonts: Geist (geist-OFL.txt).
  */
 
+@font-face {
+    font-family: "Geist";
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("geist-latin.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Geist Mono";
+    font-style: normal;
+    font-weight: 400 500;
+    font-display: swap;
+    src: url("geist-mono-latin.woff2") format("woff2");
+}
+
 :root {
-    --bg: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%);
-    --card: #ffffff;
-    --text: #111827;
-    --muted: #4b5563;
-    --faint: #6b7280;
-    --border: #e5e7eb;
-    --track: #e5e7eb;
-    --accent: #4f46e5;
-    --accent-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    --ok: #16a34a;
-    --ok-bar: #22c55e;
-    --badge-off-bg: #f3f4f6;
-    --badge-off-text: #4b5563;
-    --badge-ws-bg: #dcfce7;
-    --badge-ws-text: #15803d;
-    --badge-mqtt-bg: #dbeafe;
-    --badge-mqtt-text: #1d4ed8;
-    --alert-bg: #fef3c7;
-    --alert-text: #92400e;
-    --danger-bg: #fee2e2;
-    --danger-text: #b91c1c;
-    --tile: #f9fafb;
-    --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    color-scheme: light;
+    /* Neutrals: --color-bg, --color-surface, --color-surface-2/-3,
+       --color-border, --color-border-strong, --color-control-border,
+       --color-text, --color-text-2/-3 */
+    --canvas: #f4f5f7;
+    --surface: #ffffff;
+    --surface-soft: #f0f2f4;
+    --surface-3: #e5e8ec;
+    --line: #dfe3e7;
+    --line-strong: #c2c9d0;
+    --control-border: #808a94;
+    --ink: #13171c;
+    --muted: #47525d;
+    --subtle: #47525d;
+    /* Accent and state colours (oklch converted to sRGB). A fill, a ring and
+       a mark use --accent / --*-mark, text uses --accent-fg, --good, --warn,
+       --bad. */
+    --accent: #005496;
+    --accent-fg: #005092;
+    --on-accent: #ffffff;
+    --accent-soft: #e2f0ff;
+    --good: #095c34;
+    --good-soft: #ddf6e4;
+    --good-mark: #2ba162;
+    --warn: #774500;
+    --warn-soft: #fff0d0;
+    --warn-mark: #e4a339;
+    --bad: #9e1618;
+    --bad-soft: #ffece9;
+    --bad-mark: #d33b36;
+    --shadow: 0 1px 2px rgb(22 34 48 / 4%), 0 8px 24px rgb(22 34 48 / 4%);
+    --shadow-lg: 0 14px 44px rgb(16 24 32 / 18%), 0 2px 6px rgb(16 24 32 / 8%);
+    --backdrop: rgb(10 14 18 / 40%);
+    --radius: 10px;
+    /* Type tokens (TasmoFleet design-system.md, "Type") */
+    --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+    --fs-base: 14px;
+    --fs-h1: 22px;
+    --fs-h2-lg: 15px;
+    --fs-h2: 14px;
+    --fs-h2-sm: 13px;
+    --fs-body: 13.5px;
+    --fs-ui: 13px;
+    --fs-meta: 12.5px;
+    --fs-small: 12px;
+    --fs-badge: 11.5px;
+    --fs-title-sm: 16px;
+    --fs-word: 18px;
+    --fs-icon-lg: 20px;
+    --lh-body: 1.45;
+    /* Shell: content capped at 1200 px for the iPad (TasmoFleet: 1640 px) */
+    --container: 1200px;
+    --page-pad: clamp(12px, 2.4vw, 32px);
+    --header-h: 53px;
+    --sb-h: 40px;
+    --ctl: 34px;
+    font-family: var(--font-sans), sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #0d1013;
+    --surface: #14181c;
+    --surface-soft: #1a1f24;
+    --surface-3: #242a31;
+    --line: #262c33;
+    --line-strong: #3a424b;
+    --control-border: #68737f;
+    --ink: #e4e7ea;
+    --muted: #a9b2bb;
+    --subtle: #a1abb5;
+    --accent: #65a8eb;
+    --accent-fg: #8cc3fc;
+    --on-accent: #0b1015;
+    --accent-soft: #12283e;
+    --good: #72d699;
+    --good-soft: #0f2e1b;
+    --good-mark: #43c07a;
+    --warn: #f2c86c;
+    --warn-soft: #3a270b;
+    --warn-mark: #edb345;
+    --bad: #ff9b93;
+    --bad-soft: #481b19;
+    --bad-mark: #f3625d;
+    --shadow: 0 1px 2px rgb(0 0 0 / 14%), 0 8px 24px rgb(0 0 0 / 12%);
+    --shadow-lg: 0 14px 44px rgb(0 0 0 / 60%);
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font: 400 var(--fs-base) / var(--lh-body) var(--font-sans), sans-serif;
+}
+
+a { color: inherit; text-decoration: none; }
+button { font: inherit; }
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+.skip:focus {
+    position: fixed;
+    z-index: 50;
+    top: 8px;
+    left: 8px;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 8px 12px;
+    overflow: visible;
+    clip: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+    color: var(--accent-fg);
+    font-size: var(--fs-ui);
+    font-weight: 500;
+}
+main[tabindex="-1"] { outline: none; }
+/* Visible keyboard focus on every control; focused elements never hide
+   under the sticky header or the status bar. */
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html { scroll-padding-top: calc(var(--header-h) + 8px); scroll-padding-bottom: calc(var(--sb-h) + 8px); }
+
+/* Shell: a sticky header with the top bar, <main>, the status bar fixed to
+   the bottom. */
+.app-shell { min-height: 100vh; }
+@supports (min-height: 100dvh) {
+    .app-shell { min-height: 100dvh; }
+}
+
+header.top {
+    position: sticky;
+    z-index: 30;
+    top: 0;
+    padding-top: env(safe-area-inset-top);
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+}
+.shell-in { width: 100%; max-width: var(--container); margin: 0 auto; padding: 0 var(--page-pad); }
+.tb-in { display: flex; height: 52px; align-items: center; gap: 22px; }
+.tb-brand { display: flex; min-width: 0; align-items: center; }
+.brand { display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: var(--fs-base); font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+.brand-mark {
+    display: grid;
+    width: 22px;
+    height: 22px;
+    flex: none;
+    place-items: center;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--surface);
+    font-size: var(--fs-badge);
+    font-weight: 600;
+}
+.tb-groups { display: flex; gap: 2px; }
+.tb-group {
+    position: relative;
+    display: inline-flex;
+    height: 32px;
+    align-items: center;
+    padding: 0 12px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: var(--fs-body);
+    font-weight: 500;
+    white-space: nowrap;
+}
+.tb-group[aria-current] { background: var(--surface-3); color: var(--ink); }
+.tb-fill { flex: 1; }
+
+/* Theme menu */
+details.usermenu { position: relative; flex: none; }
+summary.um-btn {
+    display: flex;
+    height: var(--ctl);
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: var(--fs-ui);
+    font-weight: 500;
+    list-style: none;
+    cursor: pointer;
+}
+summary.um-btn::-webkit-details-marker { display: none; }
+.um-caret { color: var(--subtle); font-size: var(--fs-badge); }
+.um-menu {
+    position: absolute;
+    z-index: 40;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 260px;
+    padding: 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+}
+.um-theme { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; font-size: var(--fs-ui); }
+.um-note { margin: 0; padding: 0 10px 6px; color: var(--subtle); font-size: var(--fs-badge); text-align: right; }
+.um-note[hidden] { display: none; }
+.seg { display: flex; overflow: hidden; border: 1px solid var(--control-border); border-radius: 7px; }
+.seg button {
+    height: 28px;
+    padding: 0 9px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: var(--fs-small);
+    font-weight: 500;
+    cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--control-border); }
+.seg button[aria-pressed="true"] { background: var(--surface-3); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) {
+    .tb-group:hover { color: var(--ink); }
+    .seg button:hover { background: var(--surface-soft); }
+    .seg button[aria-pressed="true"]:hover { background: var(--surface-3); }
+}
+
+/* Phone header and navigation drawer. Only with JavaScript (html.js,
+   theme.js); without it the top bar keeps the views in a row that scrolls
+   sideways. */
+.ph { display: none; }
+.ph-btn {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+}
+.burger { display: flex; flex-direction: column; gap: 4px; }
+.burger > span { width: 18px; height: 2px; border-radius: 999px; background: currentColor; }
+.ph-title { min-width: 0; flex: 1; overflow: hidden; font-size: var(--fs-title-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 44.99rem) {
+    html.js { --header-h: 57px; }
+    .js header.top .tb { display: none; }
+    .js .ph { display: flex; height: 56px; align-items: center; gap: 6px; padding: 0 8px; }
+}
+
+dialog.drawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(300px, 86%);
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 10px 10px 24px;
+    padding-top: max(10px, env(safe-area-inset-top));
+    overflow: auto;
+    border: 0;
+    border-right: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+}
+dialog.drawer::backdrop { background: var(--backdrop); }
+dialog.drawer[open] { display: flex; flex-direction: column; }
+.dr { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.dr-brand { display: flex; height: 48px; align-items: center; gap: 9px; padding: 0 8px; font-size: var(--fs-base); font-weight: 600; }
+.dr-close {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    margin-left: auto;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font-size: var(--fs-icon-lg);
+    cursor: pointer;
+}
+.dr > nav { display: flex; flex: 1; flex-direction: column; gap: 2px; margin: 12px -4px 0; padding: 0 4px; overflow: auto; }
+.dr .dr-item {
+    display: flex;
+    width: 100%;
+    height: 44px;
+    align-items: center;
+    padding: 0 10px;
+    border-radius: 8px;
+    color: var(--ink);
+    font-size: var(--fs-base);
+    font-weight: 500;
+}
+.dr .dr-item[aria-current="page"] { background: var(--accent-soft); color: var(--accent-fg); }
+.dr-foot { display: flex; flex: none; flex-direction: column; gap: 2px; margin-top: 16px; padding-top: 12px; padding-bottom: max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.dr-theme { display: flex; height: 44px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; font-size: var(--fs-base); font-weight: 500; }
+@media (hover: hover) {
+    .dr .dr-item:not([aria-current]):hover, .dr-close:hover, .ph-btn:hover { background: var(--surface-soft); }
+}
+
+/* Phone type scale: body text, controls and card headings 17 px. */
+@media (max-width: 44.99rem) {
+    :root {
+        --fs-base: 17px;
+        --fs-body: 17px;
+        --fs-ui: 17px;
+        --fs-h2: 17px;
+        --fs-h2-lg: 20px;
+        --fs-h2-sm: 15px;
+        --fs-title-sm: 20px;
+        --fs-word: 20px;
+        --fs-meta: 15px;
+        --fs-small: 13px;
+        --fs-badge: 12px;
+    }
+}
+
+/* Tablet and phone (iPad included): 44 px touch targets for the shell; the
+   drawn size of the top-bar entries stays, their hit area grows. */
+@media (max-width: 74.99rem) {
+    :root { --ctl: 44px; --sb-h: 45px; }
+    .tb-group::before { position: absolute; inset: -6px 0; content: ""; }
+    .seg button { height: 44px; }
+    .brand { margin: -11px 0; padding: 11px 0; }
+}
+
+/* Phone without JavaScript: brand and theme menu on the first line, the
+   views in a second row that scrolls sideways. */
+@media (max-width: 44.99rem) {
+    :root { --header-h: 97px; }
+    .tb-in { height: auto; flex-wrap: wrap; column-gap: 12px; row-gap: 0; padding-top: 4px; }
+    .tb-brand { height: 48px; }
+    .tb-fill { display: none; }
+    details.usermenu { margin-left: auto; }
+    .tb-groups {
+        order: 3;
+        height: 44px;
+        flex: 1 0 100%;
+        align-items: stretch;
+        margin: 0 calc(-1 * var(--page-pad));
+        padding: 0 var(--page-pad);
+        overflow-x: auto;
+        border-top: 1px solid var(--line);
+        scrollbar-width: none;
+    }
+    .tb-group { height: 44px; padding: 0 10px; border-radius: 0; background: none; }
+    .tb-group[aria-current] { background: none; box-shadow: inset 0 -2px 0 var(--accent); }
+    .tb-group::before { content: none; }
+    .um-menu { width: min(260px, calc(100vw - 2 * var(--page-pad))); }
+}
+
+/* Between the top bar and the phone header the brand name gives way to the
+   four views. */
+@media (min-width: 45rem) and (max-width: 56rem) {
+    .brand-name { display: none; }
+}
+
+.page-body { width: 100%; max-width: var(--container); margin: 0 auto; padding: 16px var(--page-pad) calc(var(--sb-h) + 24px); }
+
+/* Status bar at the bottom of the window, as in TasmoFleet: live updates,
+   MQTT and the version. */
+.status-bar {
+    position: fixed;
+    z-index: 20;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    height: calc(var(--sb-h) + env(safe-area-inset-bottom));
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--page-pad) env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: var(--fs-small);
+}
+.status-bar-segments { display: flex; height: 100%; min-width: 0; align-items: center; overflow: hidden; }
+.status-segment { display: inline-flex; height: 100%; align-items: center; gap: 7px; padding: 0 16px; border-right: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.status-bar-segments > .status-segment:first-child { padding-left: 0; }
+.status-segment strong { color: var(--ink); font-weight: 600; }
+.status-indicator { display: inline-block; width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--subtle); }
+#ws-badge[data-state="open"] .status-indicator, #mqtt-badge.on .status-indicator { background: var(--good-mark); }
+#ws-badge[data-state="connecting"] .status-indicator { background: var(--warn-mark); }
+#ws-badge[data-state="closed"] .status-indicator, #mqtt-badge:not(.on) .status-indicator { background: var(--bad-mark); }
+.status-version { padding-left: 16px; border-left: 1px solid var(--line); font-family: var(--font-mono), monospace; white-space: nowrap; }
+
+/* ---------------------------------------------------------------------------
+ * Views. Transitional: the components of the four views keep their layout
+ * and use the tokens above; they move to the TasmoFleet components in the
+ * next steps of #23.
+ * ------------------------------------------------------------------------- */
+
+:root {
     --up: #10b981;
     --up-dark: #059669;
     --down: #ef4444;
@@ -38,246 +448,33 @@
     --maintenance-dark: #d97706;
     --pending: #3b82f6;
     --pending-dark: #2563eb;
-    color-scheme: light;
 }
 
-/* Dark: the same values twice, for the system setting and the toggle */
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-        --bg: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
-        --card: #1f2937;
-        --text: #f9fafb;
-        --muted: #d1d5db;
-        --faint: #9ca3af;
-        --border: #374151;
-        --track: #374151;
-        --accent: #a5b4fc;
-        --ok: #4ade80;
-        --badge-off-bg: #374151;
-        --badge-off-text: #d1d5db;
-        --badge-ws-bg: #14532d;
-        --badge-ws-text: #bbf7d0;
-        --badge-mqtt-bg: #1e3a8a;
-        --badge-mqtt-text: #bfdbfe;
-        --alert-bg: #78350f;
-        --alert-text: #fde68a;
-    --danger-bg: #7f1d1d;
-    --danger-text: #fecaca;
-    --tile: #111827;
-        --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-        color-scheme: dark;
-    }
-}
-
-:root[data-theme="dark"] {
-    --bg: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
-    --card: #1f2937;
-    --text: #f9fafb;
-    --muted: #d1d5db;
-    --faint: #9ca3af;
-    --border: #374151;
-    --track: #374151;
-    --accent: #a5b4fc;
-    --ok: #4ade80;
-    --badge-off-bg: #374151;
-    --badge-off-text: #d1d5db;
-    --badge-ws-bg: #14532d;
-    --badge-ws-text: #bbf7d0;
-    --badge-mqtt-bg: #1e3a8a;
-    --badge-mqtt-text: #bfdbfe;
-    --alert-bg: #78350f;
-    --alert-text: #fde68a;
-    --danger-bg: #7f1d1d;
-    --danger-text: #fecaca;
-    --tile: #111827;
-    --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-    color-scheme: dark;
-}
-
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-
-html {
-    min-height: 100%;
-    background: var(--bg);
-}
-
-body {
-    min-height: 100vh;
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-}
-
-.shell {
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 16px;
-}
+.page-body :where(h1, h2, h3, h4, p, ul) { margin: 0; padding: 0; }
+.subtitle { color: var(--muted); font-size: var(--fs-ui); }
 
 .card {
-    background: var(--card);
-    border-radius: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     box-shadow: var(--shadow);
     padding: 0.75rem;
     margin-bottom: 1rem;
 }
 
-/* Header */
-.header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.brand {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.brand-icon {
-    width: 2rem;
-    height: 2rem;
-    color: var(--accent);
-    flex-shrink: 0;
-}
-
-h1 {
-    font-size: 1.25rem;
-    font-weight: 700;
-}
-
 h2 {
     font-size: 1.125rem;
-    font-weight: 700;
-    margin-bottom: 0.5rem;
-}
-
-.subtitle {
-    font-size: 0.75rem;
-    color: var(--muted);
-}
-
-.badges {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0.25rem 0.625rem;
-    border-radius: 9999px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    background: var(--badge-off-bg);
-    color: var(--badge-off-text);
-    white-space: nowrap;
-}
-
-.badge .dot {
-    position: relative;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    background: currentColor;
-}
-
-.badge[data-state="open"] {
-    background: var(--badge-ws-bg);
-    color: var(--badge-ws-text);
-}
-
-#mqtt-badge.on {
-    background: var(--badge-mqtt-bg);
-    color: var(--badge-mqtt-text);
-}
-
-.badge[data-state="open"] .dot::after,
-.badge[data-state="connecting"] .dot::after,
-#mqtt-badge.on .dot::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: currentColor;
-    animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-}
-
-@keyframes pulse-ring {
-    0% { transform: scale(0.5); opacity: 0.75; }
-    80%, 100% { transform: scale(2.5); opacity: 0; }
-}
-
-.theme-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border: 1px solid var(--border);
-    border-radius: 9999px;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-}
-
-.theme-toggle svg {
-    width: 1rem;
-    height: 1rem;
-}
-
-.theme-toggle:hover,
-.theme-toggle:focus-visible {
-    color: var(--accent);
-    border-color: var(--accent);
-}
-
-/* Tabs */
-.tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-}
-
-.tab {
-    padding: 0.625rem 1.25rem;
-    border-radius: 0.5rem;
-    background: var(--card);
-    color: var(--muted);
     font-weight: 600;
-    text-decoration: none;
-    box-shadow: var(--shadow);
-    white-space: nowrap;
-    transition: transform 0.2s ease;
-}
-
-.tab:hover {
-    transform: translateY(-2px);
-}
-
-.tab.active {
-    background: var(--accent-gradient);
-    color: #ffffff;
+    margin-bottom: 0.5rem;
 }
 
 /* Uptime Kuma */
 .meta {
     font-size: 0.75rem;
-    color: var(--faint);
+    color: var(--subtle);
     padding-bottom: 0.5rem;
     margin-bottom: 0.75rem;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
 }
 
 .meta .sep {
@@ -285,8 +482,8 @@ h2 {
 }
 
 .alert {
-    background: var(--alert-bg);
-    color: var(--alert-text);
+    background: var(--warn-soft);
+    color: var(--warn);
     border-radius: 0.5rem;
     padding: 0.5rem 0.75rem;
     margin-bottom: 0.75rem;
@@ -313,24 +510,24 @@ h2 {
 }
 
 .number.total {
-    color: var(--accent);
+    color: var(--accent-fg);
 }
 
 .number.uptime {
-    color: var(--ok);
+    color: var(--good);
 }
 
 .health {
     height: 1rem;
     margin-top: 0.75rem;
     border-radius: 9999px;
-    background: var(--track);
+    background: var(--surface-3);
     overflow: hidden;
 }
 
 .health-up {
     height: 100%;
-    background: var(--ok-bar);
+    background: var(--good-mark);
     transition: width 0.5s ease;
 }
 
@@ -344,7 +541,7 @@ h2 {
 .status-card {
     border-radius: 0.75rem;
     overflow: hidden;
-    background: var(--card);
+    background: var(--surface);
     box-shadow: var(--shadow);
     transition: transform 0.3s ease;
 }
@@ -415,7 +612,7 @@ h2 {
 }
 
 .notice.stale {
-    color: var(--alert-text);
+    color: var(--warn);
 }
 
 .device-list {
@@ -457,8 +654,8 @@ h4 {
     font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
-    background: var(--badge-off-bg);
-    color: var(--badge-off-text);
+    background: var(--surface-3);
+    color: var(--muted);
 }
 
 .pill .dot {
@@ -469,13 +666,13 @@ h4 {
 }
 
 .pill.online {
-    background: var(--badge-ws-bg);
-    color: var(--badge-ws-text);
+    background: var(--good-soft);
+    color: var(--good);
 }
 
 .pill.unavailable {
-    background: var(--danger-bg);
-    color: var(--danger-text);
+    background: var(--bad-soft);
+    color: var(--bad);
 }
 
 .metrics,
@@ -493,13 +690,13 @@ h4 {
     gap: 0.25rem;
     padding: 0.625rem 0.75rem;
     border-radius: 0.5rem;
-    background: var(--tile);
+    background: var(--surface-soft);
 }
 
 .metric span,
 .package-summary span {
     font-size: 0.75rem;
-    color: var(--faint);
+    color: var(--subtle);
 }
 
 .metric strong,
@@ -511,11 +708,11 @@ h4 {
 .system-info {
     grid-column: 1 / -1;
     font-size: 0.75rem;
-    color: var(--faint);
+    color: var(--subtle);
 }
 
 .packages {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     padding-top: 0.75rem;
     margin-bottom: 0.75rem;
 }
@@ -535,7 +732,7 @@ h4 {
     gap: 0.25rem 0.75rem;
     padding: 0.5rem 0.75rem;
     border-radius: 0.5rem;
-    background: var(--tile);
+    background: var(--surface-soft);
     font-size: 0.875rem;
 }
 
@@ -546,13 +743,13 @@ h4 {
 .package-time,
 .device-footer {
     font-size: 0.75rem;
-    color: var(--faint);
+    color: var(--subtle);
 }
 
 /* WAN / DDNS */
 .pill.pending {
-    background: var(--alert-bg);
-    color: var(--alert-text);
+    background: var(--warn-soft);
+    color: var(--warn);
 }
 
 .wan-sync-message {
@@ -562,7 +759,7 @@ h4 {
 }
 
 .wan-sync-message span {
-    color: var(--faint);
+    color: var(--subtle);
 }
 
 .wan-ip {
@@ -609,7 +806,7 @@ h4 {
 }
 
 .device-table th {
-    background: var(--accent-gradient);
+    background: var(--accent);
     text-align: left;
     white-space: nowrap;
 }
@@ -617,14 +814,14 @@ h4 {
 /* Header cells without a sort link */
 .device-table th:not(:has(> a)) {
     padding: 0.75rem 1rem;
-    color: #ffffff;
+    color: var(--on-accent);
     font-weight: 600;
 }
 
 .device-table th a {
     display: block;
     padding: 0.75rem 1rem;
-    color: #ffffff;
+    color: var(--on-accent);
     font-weight: 600;
     text-decoration: none;
 }
@@ -641,7 +838,7 @@ h4 {
 
 .device-table td {
     padding: 0.625rem 1rem;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
 }
 
 /* Narrow screens scroll the table; only the device name wraps */
@@ -658,7 +855,7 @@ h4 {
 }
 
 .device-table tbody tr:hover td {
-    background: var(--tile);
+    background: var(--surface-soft);
 }
 
 .device-table .numeric {
@@ -672,7 +869,7 @@ h4 {
 }
 
 .device-table td a {
-    color: var(--accent);
+    color: var(--accent-fg);
     font-weight: 500;
     text-decoration: none;
 }
@@ -684,29 +881,16 @@ h4 {
 
 .device-table td.empty {
     text-align: center;
-    color: var(--faint);
+    color: var(--subtle);
     padding: 1.5rem 1rem;
 }
 
-.footer {
-    margin: 1rem 0;
-    text-align: center;
-    font-size: 0.75rem;
-    color: var(--faint);
-}
 
 @media (min-width: 640px) {
     .card { padding: 1.5rem; margin-bottom: 2rem; }
     .device-list { gap: 1.5rem; margin-bottom: 2rem; }
     h3 { font-size: 1.25rem; }
-    .brand { gap: 1rem; }
-    .brand-icon { width: 2.5rem; height: 2.5rem; }
-    h1 { font-size: 1.875rem; }
     h2 { font-size: 1.5rem; margin-bottom: 1rem; }
-    .subtitle { font-size: 1rem; }
-    .badges { gap: 1rem; }
-    .badge { padding: 0.5rem 1rem; font-size: 0.875rem; }
-    .badge .dot { width: 0.75rem; height: 0.75rem; }
     .meta { font-size: 0.875rem; padding-bottom: 1rem; margin-bottom: 1rem; }
     .caption { font-size: 0.875rem; }
     .number { font-size: 3rem; }
@@ -716,7 +900,6 @@ h4 {
     .status-value { font-size: 3rem; }
     .status-icon { width: 4rem; height: 4rem; }
     .status-foot { padding: 1rem 1.5rem; font-size: 0.875rem; }
-    .footer { font-size: 0.875rem; }
 }
 
 @media (min-width: 768px) {
