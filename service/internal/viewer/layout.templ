@@ -47,7 +47,9 @@ templ layout(l layoutData, title string) {
 							</span>
 							<nav class="tb-groups" aria-label="Views">
 								for _, item := range navItems {
-									@navLink(item, l.Active == item.Key, "tb-group")
+									if item.Key != "loxone" || l.ShowLoxone {
+										@navLink(item, l.Active == item.Key, "tb-group")
+									}
 								}
 							</nav>
 							<span class="tb-fill"></span>
@@ -81,6 +83,7 @@ var navItems = []navItem{
 	{Key: "pfsense", Path: "/pfsense", Label: "pfSense"},
 	{Key: "tasmota", Path: "/tasmota", Label: "Tasmota"},
 	{Key: "wan", Path: "/wan", Label: "WAN / DDNS"},
+	{Key: "loxone", Path: "/loxone", Label: "Loxone"},
 }
 
 // navLabel is the label of the active view, for the phone header.
@@ -152,7 +155,9 @@ templ navDrawer(l layoutData) {
 			</div>
 			<nav aria-label="Views">
 				for _, item := range navItems {
-					@navLink(item, l.Active == item.Key, "dr-item")
+					if item.Key != "loxone" || l.ShowLoxone {
+						@navLink(item, l.Active == item.Key, "dr-item")
+					}
 				}
 			</nav>
 			<div class="dr-foot">

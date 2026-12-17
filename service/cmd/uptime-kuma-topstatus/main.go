@@ -24,6 +24,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/httpapi"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/loxone"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
@@ -101,6 +102,11 @@ func run() int {
 		logger.Error("invalid pfSense configuration", logging.Any("error", err))
 		return 1
 	}
+	loxoneMonitor, err := loxone.NewMonitor(cfg.Loxone, logger)
+	if err != nil {
+		logger.Error("invalid Loxone configuration", logging.Any("error", err))
+		return 1
+	}
 
 	// The WebSocket hub (GET /ws) replaces Socket.IO. A new client first
 	// gets the current state; the components below broadcast their changes.
@@ -123,6 +129,9 @@ func run() int {
 				ws.Message{Type: ws.TypePfsenseDevicesUpdate, Data: pfsenseUpdate(pfsenseMonitor.Snapshots())},
 				ws.Message{Type: ws.TypeTasmotaDevicesUpdate, Data: tasmotaUpdate(tasmotaMonitor.Devices())},
 				ws.Message{Type: ws.TypeMQTTStatus, Data: mqttClient.Status()})
+			if loxoneMonitor.Enabled() {
+				msgs = append(msgs, ws.Message{Type: ws.TypeLoxoneSitesUpdate, Data: loxoneUpdate(loxoneMonitor.Sites())})
+			}
 			if wanMonitor.Enabled() {
 				msgs = append(msgs, ws.Message{Type: ws.TypeWANStatusUpdate, Data: wanMonitor.Status()})
 			}
@@ -203,6 +212,14 @@ func run() int {
 		})
 	}()
 
+	loxoneDone := make(chan struct{})
+	go func() {
+		defer close(loxoneDone)
+		loxoneMonitor.Run(pollCtx, func(s []loxone.Site) {
+			hub.Broadcast(ws.TypeLoxoneSitesUpdate, loxoneUpdate(s))
+		})
+	}()
+
 	// WAN and DDNS monitoring (read-only), enabled by DDNS_HOSTNAME. The WAN
 	// address is read through the configured pfSense instance; events and
 	// the status go to MQTT (WAN_MQTT_TOPIC) for notifications.
@@ -229,10 +246,10 @@ func run() int {
 
 	httpServer := httpapi.NewServer(cfg, httpapi.Deps{
 		Logger: logger, Checker: checker, MQTT: mqttClient, UptimeKuma: kuma, Pfsense: pfsenseMonitor,
-		Tasmota: tasmotaMonitor, WAN: wanMonitor, WebSocket: hub,
+		Loxone: loxoneMonitor, Tasmota: tasmotaMonitor, WAN: wanMonitor, WebSocket: hub,
 		Viewer: viewer.New(viewer.Options{
 			Logger: logger, Version: Version, UptimeKuma: kuma, MQTT: mqttClient, Pfsense: pfsenseMonitor,
-			Tasmota: tasmotaMonitor, WAN: wanMonitor,
+			Loxone: loxoneMonitor, Tasmota: tasmotaMonitor, WAN: wanMonitor,
 		}),
 	})
 
@@ -261,6 +278,7 @@ func run() int {
 	stopPolling()
 	<-pollDone
 	<-pfsenseDone
+	<-loxoneDone
 	<-wanDone
 	tasmotaMonitor.Close()
 
@@ -277,6 +295,13 @@ func run() int {
 
 	logger.Info("graceful shutdown complete")
 	return exitCode
+}
+
+func loxoneUpdate(sites []loxone.Site) map[string]any {
+	return map[string]any{
+		"sites": sites, "count": len(sites),
+		"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+	}
 }
 
 // pfsenseUpdate is the data of pfsense_devices_update, as in Node.js.

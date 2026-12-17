@@ -38,6 +38,7 @@ services:
       # WAN and DDNS monitoring history (owned by UID 1000)
       - ./volumes/topstatus/data:/app/data:rw
       - ./config/pfsense.json:/app/config/pfsense.json:ro
+      - ./config/loxone.json:/app/config/loxone.json:ro
     logging:
       driver: "json-file"
       options:

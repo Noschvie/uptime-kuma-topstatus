@@ -12,10 +12,11 @@ import (
 
 // layoutData is what every page needs.
 type layoutData struct {
-	Version string
-	Active  string // tab: "uptime", "pfsense", "tasmota", "wan"
-	MQTT    mqttView
-	asset   func(name string) string
+	Version    string
+	Active     string // tab: "uptime", "pfsense", "tasmota", "wan"
+	MQTT       mqttView
+	ShowLoxone bool
+	asset      func(name string) string
 }
 
 // mqttView is the MQTT badge in the header.

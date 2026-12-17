@@ -67,6 +67,7 @@ type Options struct {
 	Pfsense    PfsenseDevices
 	Tasmota    TasmotaDevices
 	WAN        WANMonitor
+	Loxone     LoxoneMonitor
 	// Location of the times shown; default time.Local (TZ).
 	Location *time.Location
 }
@@ -82,7 +83,7 @@ type Viewer struct {
 
 // Routes are the patterns the viewer serves; the HTTP server mounts the
 // viewer on each of them.
-var Routes = []string{"GET /{$}", "GET /pfsense", "GET /tasmota", "GET /wan", "GET /ui/", "GET /static/"}
+var Routes = []string{"GET /{$}", "GET /pfsense", "GET /tasmota", "GET /wan", "GET /loxone", "GET /loxone/{site}", "GET /ui/", "GET /static/"}
 
 // timeLayout is the format of the times shown (local time).
 const timeLayout = "02.01.2006, 15:04:05"
@@ -122,6 +123,10 @@ func New(o Options) *Viewer {
 	v.mux.HandleFunc("GET /ui/tasmota", v.handleTasmotaFragment)
 	v.mux.HandleFunc("GET /wan", v.handleWANPage)
 	v.mux.HandleFunc("GET /ui/wan", v.handleWANFragment)
+	v.mux.HandleFunc("GET /loxone", v.handleLoxonePage)
+	v.mux.HandleFunc("GET /loxone/{site}", v.handleLoxoneSitePage)
+	v.mux.HandleFunc("GET /ui/loxone", v.handleLoxoneFragment)
+	v.mux.HandleFunc("GET /ui/loxone/{site}", v.handleLoxoneSiteFragment)
 	v.mux.HandleFunc("GET /ui/mqtt", v.handleMQTTFragment)
 	v.mux.Handle("GET /static/", http.StripPrefix("/static/", v.staticHandler()))
 	return v
@@ -161,7 +166,10 @@ func (v *Viewer) staticHandler() http.Handler {
 }
 
 func (v *Viewer) layoutData(active string) layoutData {
-	return layoutData{Version: v.o.Version, Active: active, MQTT: v.mqttView(), asset: v.asset}
+	return layoutData{
+		Version: v.o.Version, Active: active, MQTT: v.mqttView(),
+		ShowLoxone: v.o.Loxone != nil && v.o.Loxone.Enabled(), asset: v.asset,
+	}
 }
 
 func (v *Viewer) handleUptimePage(w http.ResponseWriter, r *http.Request) {
@@ -194,6 +202,32 @@ func (v *Viewer) handleWANPage(w http.ResponseWriter, r *http.Request) {
 
 func (v *Viewer) handleWANFragment(w http.ResponseWriter, r *http.Request) {
 	v.render(w, r, wanSection(v.wanView()))
+}
+
+func (v *Viewer) handleLoxonePage(w http.ResponseWriter, r *http.Request) {
+	v.render(w, r, loxonePage(v.layoutData("loxone"), v.loxoneOverview(r.URL.Query())))
+}
+
+func (v *Viewer) handleLoxoneFragment(w http.ResponseWriter, r *http.Request) {
+	v.render(w, r, loxoneSection(v.loxoneOverview(r.URL.Query())))
+}
+
+func (v *Viewer) handleLoxoneSitePage(w http.ResponseWriter, r *http.Request) {
+	view := v.loxoneDashboard(r.PathValue("site"))
+	if !view.Found {
+		http.NotFound(w, r)
+		return
+	}
+	v.render(w, r, loxoneSitePage(v.layoutData("loxone"), view))
+}
+
+func (v *Viewer) handleLoxoneSiteFragment(w http.ResponseWriter, r *http.Request) {
+	view := v.loxoneDashboard(r.PathValue("site"))
+	if !view.Found {
+		http.NotFound(w, r)
+		return
+	}
+	v.render(w, r, loxoneSiteSection(view))
 }
 
 func (v *Viewer) handleMQTTFragment(w http.ResponseWriter, r *http.Request) {
