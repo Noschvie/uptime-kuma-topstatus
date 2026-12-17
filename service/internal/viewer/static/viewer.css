@@ -662,7 +662,7 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 .loxone-identity > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 7px; background: var(--surface-soft); }
 .loxone-identity span, .loxone-metric span { color: var(--muted); font-size: var(--fs-small); }
 .loxone-identity strong { overflow-wrap: anywhere; font-size: var(--fs-meta); font-weight: 500; }
-.loxone-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.loxone-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
 .loxone-metric { display: flex; min-width: 0; flex-direction: column; gap: 3px; padding: 10px; border-radius: 8px; background: var(--surface-soft); }
 .loxone-metric strong { font-size: var(--fs-word); font-weight: 500; font-variant-numeric: tabular-nums; }
 .loxone-metric.warn { background: var(--warn-soft); color: var(--warn); }
@@ -684,12 +684,12 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 .chart-error { fill: var(--bad-mark); }
 .chart-threshold { stroke: var(--warn-mark); stroke-width: 1; stroke-dasharray: 4 3; }
 @media (max-width: 64rem) {
-    .loxone-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .loxone-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 44.99rem) {
     .loxone-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .loxone-count-card { min-height: 52px; padding: 9px; gap: 6px; font-size: var(--fs-small); }
-    .loxone-table { min-width: 780px; }
+    .loxone-table { min-width: 680px; }
     .loxone-metrics { grid-template-columns: 1fr; }
     .loxone-charts { grid-template-columns: 1fr; }
     .loxone-heading { align-items: flex-start; }

@@ -48,7 +48,7 @@ func testCollector(t *testing.T, handler http.Handler) (*Collector, *atomic.Bool
 		ID: "ms-home", Site: "home", BaseURL: "https://192.168.10.77",
 		Username: "reader", Password: "test-secret", Enabled: true,
 		Timeout: 2 * time.Second, PollInterval: time.Minute, OfflineAfter: time.Minute,
-		CPUWarnPercent: 90, TemperatureWarnC: 70, InsecureSkipVerify: true,
+		CPUWarnPercent: 90, InsecureSkipVerify: true,
 	}
 	collector, err := NewCollector(cfg, logging.New(&strings.Builder{}, "error"))
 	if err != nil {
@@ -76,8 +76,6 @@ func TestCollectorPollAndHistory(t *testing.T) {
 			fmt.Fprint(w, `{"LL":{"code":"200","value":{"used":5000,"total":10000}}}`)
 		case tasksPath:
 			fmt.Fprint(w, `{"LL":{"code":"200","value":412}}`)
-		case temperaturePath:
-			fmt.Fprint(w, `{"LL":{"code":"200","value":"48"}}`)
 		case firmwarePath:
 			fmt.Fprint(w, `{"LL":{"code":"200","value":"15.3.2"}}`)
 		case projectPath:
@@ -165,15 +163,15 @@ func TestPrivateDialContextRejectsPublicAddresses(t *testing.T) {
 }
 
 func TestUnsupportedEndpointsAreDisabledFor24Hours(t *testing.T) {
-	var temperatureRequests atomic.Int32
+	var tasksRequests atomic.Int32
 	collector, _ := testCollector(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case cpuPath, tasksPath:
+		case cpuPath:
 			fmt.Fprint(w, `{"LL":{"code":"200","value":10}}`)
 		case heapPath:
 			fmt.Fprint(w, `{"LL":{"code":"200","value":{"used":100,"total":1000}}}`)
-		case temperaturePath:
-			temperatureRequests.Add(1)
+		case tasksPath:
+			tasksRequests.Add(1)
 			fmt.Fprint(w, `{"LL":{"code":404,"value":"unsupported"}}`)
 		case firmwarePath, projectPath:
 			fmt.Fprint(w, `{"LL":{"code":"200","value":"1.0"}}`)
@@ -186,10 +184,10 @@ func TestUnsupportedEndpointsAreDisabledFor24Hours(t *testing.T) {
 	first := collector.Poll(context.Background())
 	second := collector.Poll(context.Background())
 	if first.Status != StatusOnline || second.Status != StatusOnline ||
-		first.Metrics.TemperatureC != nil || second.Metrics.TemperatureC != nil ||
-		first.LastError != nil || second.LastError != nil || temperatureRequests.Load() != 1 {
-		t.Fatalf("unsupported temperature endpoint was not handled: first=%+v second=%+v requests=%d",
-			first, second, temperatureRequests.Load())
+		first.Metrics.Tasks != nil || second.Metrics.Tasks != nil ||
+		first.LastError != nil || second.LastError != nil || tasksRequests.Load() != 1 {
+		t.Fatalf("unsupported tasks endpoint was not handled: first=%+v second=%+v requests=%d",
+			first, second, tasksRequests.Load())
 	}
 }
 
@@ -216,16 +214,13 @@ func TestPollWithLoxoneResponseFormats(t *testing.T) {
 			fmt.Fprint(w, `{"LL":{"control":"dev/sys/cpu","value":"12%","Code":"200"}}`)
 		case heapPath:
 			fmt.Fprint(w, `{"LL":{"control":"dev/sys/heap","value":"37336kB","Code":"200"}}`)
-		case temperaturePath:
-			fmt.Fprint(w, `{"LL":{"control":"dev/sys/temperature","value":"","Code":"404"}}`)
 		default:
 			fmt.Fprint(w, `{"LL":{"value":"0","Code":"200"}}`)
 		}
 	}))
 	s := collector.Poll(context.Background())
 	if s.Status != StatusOnline || s.Metrics.CPUPercent == nil || *s.Metrics.CPUPercent != 12 ||
-		s.Metrics.HeapUsedKB == nil || *s.Metrics.HeapUsedKB != 37336 || s.Metrics.HeapPercent != nil ||
-		s.Metrics.TemperatureC != nil {
+		s.Metrics.HeapUsedKB == nil || *s.Metrics.HeapUsedKB != 37336 || s.Metrics.HeapPercent != nil {
 		t.Fatalf("unexpected snapshot: %+v", s)
 	}
 }

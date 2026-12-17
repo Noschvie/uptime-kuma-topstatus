@@ -46,7 +46,6 @@ templ loxoneSection(v loxoneView) {
 								@loxoneSortLink(v, "status", "Status")
 								@loxoneSortLink(v, "name", "Site")
 								@loxoneSortLink(v, "location", "Location")
-								@loxoneSortLink(v, "servers", "Miniserver")
 								@loxoneSortLink(v, "messages", "Messages")
 								@loxoneSortLink(v, "firmware", "Firmware")
 								@loxoneSortLink(v, "contact", "Last contact")
@@ -58,14 +57,13 @@ templ loxoneSection(v loxoneView) {
 									<td>@statusPill(site.Severity, site.SeverityLabel)</td>
 									<td><a class="loxone-site-link" href={ templ.SafeURL("/loxone/" + site.ID) }>{ site.Name }</a></td>
 									<td>{ site.Location }</td>
-									<td class="numeric">{ site.MiniserverCount }</td>
 									<td class="numeric">{ strconv.Itoa(site.MessageCount) }</td>
 									<td>{ site.Firmware }</td>
 									<td class="time">{ site.LastContact }</td>
 								</tr>
 							}
 							if len(v.Sites) == 0 {
-								<tr><td colspan="7" class="empty-hint">No sites in this state.</td></tr>
+								<tr><td colspan="6" class="empty-hint">No sites in this state.</td></tr>
 							}
 						</tbody>
 					</table>
@@ -92,7 +90,7 @@ templ loxoneCountCard(count loxoneCount, v loxoneView) {
 
 templ loxoneSortLink(v loxoneView, field, label string) {
 	<th
-		class={ templ.KV("numeric", field == "servers" || field == "messages") }
+		class={ templ.KV("numeric", field == "messages") }
 		aria-sort={ loxoneAriaSort(v, field) }
 	>
 		<a

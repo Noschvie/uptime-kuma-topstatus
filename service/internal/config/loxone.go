@@ -43,7 +43,6 @@ type LoxoneMiniserver struct {
 	AllowHTTP          bool
 	OfflineAfter       time.Duration
 	CPUWarnPercent     float64
-	TemperatureWarnC   float64
 }
 
 type loxoneFile struct {
@@ -71,7 +70,6 @@ type loxoneMiniserverEntry struct {
 	AllowHTTP             bool         `json:"allowHttp"`
 	OfflineAfterMinutes   *json.Number `json:"offlineAfterMinutes"`
 	CPUWarnPercent        *json.Number `json:"cpuWarnPercent"`
-	TemperatureWarnC      *json.Number `json:"temperatureWarnC"`
 }
 
 var (
@@ -166,8 +164,7 @@ func loadLoxone(v *validator) (LoxoneConfig, error) {
 		instanceTimeoutMs, ok2 := positiveNumber(entry.TimeoutMs, float64(timeoutMs))
 		offlineMinutes, ok3 := positiveNumber(entry.OfflineAfterMinutes, 15)
 		cpuWarnPercent, ok4 := positiveNumber(entry.CPUWarnPercent, 90)
-		temperatureWarnC, ok5 := positiveNumber(entry.TemperatureWarnC, 70)
-		if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 || cpuWarnPercent > 100 ||
+		if !ok1 || !ok2 || !ok3 || !ok4 || cpuWarnPercent > 100 ||
 			pollSeconds > float64((1<<63-1)/int64(time.Second)) ||
 			instanceTimeoutMs > float64((1<<63-1)/int64(time.Millisecond)) ||
 			offlineMinutes > float64((1<<63-1)/int64(time.Minute)) {
@@ -190,7 +187,7 @@ func loadLoxone(v *validator) (LoxoneConfig, error) {
 			PollInterval: time.Duration(pollSeconds * float64(time.Second)), CACertPath: caCertPath,
 			InsecureSkipVerify: insecure, AllowHTTP: entry.AllowHTTP,
 			OfflineAfter:   time.Duration(offlineMinutes * float64(time.Minute)),
-			CPUWarnPercent: cpuWarnPercent, TemperatureWarnC: temperatureWarnC,
+			CPUWarnPercent: cpuWarnPercent,
 		})
 		miniserverIDs[id] = true
 	}

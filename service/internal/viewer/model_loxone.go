@@ -38,8 +38,6 @@ type loxoneSiteView struct {
 	SeverityLabel   string
 	MiniserverCount string
 	MessageCount    int
-	OnlineCount     int
-	TotalCount      int
 	Firmware        string
 	LastContact     string
 	ContactSort     string
@@ -121,7 +119,7 @@ func (v *Viewer) loxoneOverview(query map[string][]string) loxoneView {
 		},
 	}
 	switch result.Sort {
-	case "status", "name", "location", "servers", "messages", "firmware", "contact":
+	case "status", "name", "location", "messages", "firmware", "contact":
 	default:
 		result.Sort = "status"
 	}
@@ -154,11 +152,6 @@ func (v *Viewer) loxoneOverview(query map[string][]string) loxoneView {
 			less = strings.ToLower(a.Name) < strings.ToLower(b.Name)
 		case "location":
 			less = strings.ToLower(a.Location) < strings.ToLower(b.Location)
-		case "servers":
-			less = a.OnlineCount < b.OnlineCount
-			if a.OnlineCount == b.OnlineCount {
-				less = a.TotalCount < b.TotalCount
-			}
 		case "messages":
 			less = a.MessageCount < b.MessageCount
 		case "firmware":
@@ -186,9 +179,9 @@ func (v *Viewer) loxoneSiteView(site loxone.Site) loxoneSiteView {
 		ID: site.ID, Name: site.Name, Location: valueOrDash(location),
 		Severity: site.Severity, SeverityLabel: severityLabel(site.Severity),
 		MiniserverCount: fmt.Sprintf("%d/%d", site.OnlineCount, site.MiniserverCount),
-		MessageCount:    site.MessageCount, OnlineCount: site.OnlineCount, TotalCount: site.MiniserverCount,
-		Firmware:    valueOrDash(firmware),
-		LastContact: v.formatTime(site.LastContact, "No contact yet"), ContactSort: deref(site.LastContact),
+		MessageCount:    site.MessageCount,
+		Firmware:        valueOrDash(firmware),
+		LastContact:     v.formatTime(site.LastContact, "No contact yet"), ContactSort: deref(site.LastContact),
 	}
 }
 
@@ -200,8 +193,6 @@ func (s loxoneSiteView) SortKey(sort string) string {
 		return strings.ToLower(s.Name)
 	case "location":
 		return strings.ToLower(s.Location)
-	case "servers":
-		return s.MiniserverCount
 	case "messages":
 		return strconv.Itoa(s.MessageCount)
 	case "firmware":
@@ -249,13 +240,15 @@ func (v *Viewer) loxoneServer(snapshot loxone.Snapshot) loxoneServerView {
 		Metrics: []loxoneMetricView{
 			{Label: "CPU", Value: number(snapshot.Metrics.CPUPercent, "%"),
 				Warning: snapshot.Metrics.CPUPercent != nil && *snapshot.Metrics.CPUPercent > snapshot.CPUWarnPercent},
-			{Label: "Memory", Value: number(snapshot.Metrics.HeapPercent, "%")},
-			{Label: "Temperature", Value: number(snapshot.Metrics.TemperatureC, " °C"),
-				Warning: snapshot.Metrics.TemperatureC != nil && *snapshot.Metrics.TemperatureC > snapshot.TemperatureWarnC},
+			{Label: "Memory", Value: wholeNumber(snapshot.Metrics.HeapPercent, "%")},
 			{Label: "Bus errors", Value: busErrorValue(snapshot.Metrics.BusErrorsDelta),
 				Warning: snapshot.Metrics.BusErrorsDelta != nil && *snapshot.Metrics.BusErrorsDelta > 0},
 			{Label: "Tasks", Value: number(snapshot.Metrics.Tasks, "")},
 		},
+	}
+	history := []loxone.HistoryPoint{}
+	if v.o.Loxone != nil {
+		history, _ = v.o.Loxone.History(snapshot.ID)
 	}
 	if result.Stale {
 		result.ErrorLabel = "Stale values"
@@ -278,23 +271,18 @@ func (v *Viewer) loxoneServer(snapshot loxone.Snapshot) loxoneServerView {
 			Room: deref(message.Room), Since: v.localTime(deref(message.Since)),
 		})
 	}
-	history := []loxone.HistoryPoint{}
-	if v.o.Loxone != nil {
-		history, _ = v.o.Loxone.History(snapshot.ID)
-	}
 	if len(history) > 0 {
 		result.HistorySince = v.formatTime(&history[0].Time, "")
 	}
 	result.Charts = []loxoneChartView{
-		makeLoxoneChart("CPU", "%", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.CPUPercent }, 100, &snapshot.CPUWarnPercent),
-		makeLoxoneChart("Memory", "%", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.HeapPercent }, 100, nil),
-		makeLoxoneChart("Temperature", "°C", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.TemperatureC }, 100, &snapshot.TemperatureWarnC),
-		makeLoxoneChart("Response time", "ms", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.ResponseTimeMs }, 1000, nil),
+		makeLoxoneChart("CPU", "%", 1, history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.CPUPercent }, 100, &snapshot.CPUWarnPercent),
+		makeLoxoneChart("Memory", "%", 0, history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.HeapPercent }, 100, nil),
+		makeLoxoneChart("Response time", "ms", 1, history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.ResponseTimeMs }, 1000, nil),
 	}
 	return result
 }
 
-func makeLoxoneChart(label, unit string, history []loxone.HistoryPoint, when func(string) string, value func(loxone.HistoryPoint) *float64, ceiling float64, threshold *float64) loxoneChartView {
+func makeLoxoneChart(label, unit string, decimals int, history []loxone.HistoryPoint, when func(string) string, value func(loxone.HistoryPoint) *float64, ceiling float64, threshold *float64) loxoneChartView {
 	chart := loxoneChartView{Label: label, Unit: unit}
 	if len(history) == 0 {
 		return chart
@@ -352,7 +340,7 @@ func makeLoxoneChart(label, unit string, history []loxone.HistoryPoint, when fun
 		}
 		y := float64(chartY(*values[i], maxValue))
 		current = append(current, fmt.Sprintf("%.1f,%.1f", x, y))
-		tooltip := when(point.Time) + " · " + strconv.FormatFloat(*values[i], 'f', 1, 64) + " " + unit
+		tooltip := when(point.Time) + " · " + strconv.FormatFloat(*values[i], 'f', decimals, 64) + " " + unit
 		chart.Dots = append(chart.Dots, loxoneChartDot{
 			X: fmt.Sprintf("%.1f", x), Y: fmt.Sprintf("%.1f", y), Value: tooltip, Class: "chart-dot",
 		})
@@ -373,6 +361,14 @@ func (v *Viewer) localTime(ts string) string {
 		return ts
 	}
 	return v.formatTime(&ts, "")
+}
+
+// wholeNumber shows a value rounded to an integer.
+func wholeNumber(f *float64, unit string) string {
+	if f == nil {
+		return "—"
+	}
+	return strconv.FormatFloat(math.Round(*f), 'f', 0, 64) + unit
 }
 
 func chartY(value, maxValue float64) int {
