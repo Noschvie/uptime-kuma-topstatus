@@ -5,6 +5,7 @@ Das optionale Loxone-Monitoring fragt Loxone Miniserver im LAN über ihre HTTP(S
 ## Funktionsumfang
 
 - Je Miniserver jede Minute: CPU, Heap, Temperatur, Tasks und die Busfehler-Zähler (`/jdev/sys/*`, `/jdev/bus/*`). Erreichbar gilt ein Miniserver, wenn die CPU-Abfrage gelingt.
+- Die Temperatur (`/jdev/sys/temperature`) ist kein dokumentierter Webservice von Loxone; die Miniserver liefern sie in der Regel nicht. Kachel und Verlauf „Temperature“ erscheinen deshalb erst, wenn ein Wert gelesen wurde. Der Speicher wird ganzzahlig in Prozent angezeigt.
 - Stündlich die Firmware (`/jdev/cfg/version`), alle 5 Minuten der Projektstand (`/jdev/sps/LoxAPPversion3`). `LoxAPP3.json` wird nur beim Start und bei neuem Projektstand gelesen; behalten werden Name, Seriennummer, Typ, Projekt, Ort, Raumnamen und die UUID des Message Centers.
 - Alle 5 Minuten die offenen Einträge des Message Centers (`getEntries/2`); erledigte (`isHistoric`) fallen weg.
 - Antwortet ein Endpunkt mit 400 oder 404, wird er 24 Stunden nicht mehr abgefragt (außer CPU).

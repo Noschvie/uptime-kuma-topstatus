@@ -294,7 +294,7 @@ func (f fakeLoxone) History(id string) ([]loxone.HistoryPoint, bool) {
 }
 
 func TestLoxonePagesAndLiveFragments(t *testing.T) {
-	cpu, heap, temp, response := 23.5, 61.0, 48.0, 38.0
+	cpu, heap, temp, response := 23.5, 60.6, 48.0, 38.0
 	firmware, project, location, serial, model, name := "15.3.2", "2026-12-12", "Wien", "504F94ABCDEF", "Gen 2", "Kitchen"
 	lastSuccess := "2026-12-17T09:00:00Z"
 	site := loxone.Site{
@@ -593,5 +593,33 @@ func TestFontsUseHashedURLs(t *testing.T) {
 	_, css := get(t, v, "/static/viewer.css")
 	if strings.Contains(css, "woff2") {
 		t.Error("viewer.css still references a font file by its plain URL")
+	}
+}
+
+func TestLoxoneDashboardHidesMissingTemperature(t *testing.T) {
+	cpu, heap := 12.0, 57.3
+	lastSuccess := "2026-12-17T09:00:00Z"
+	site := loxone.Site{
+		ID: "home", Name: "Wohnhaus", MiniserverCount: 1, OnlineCount: 1,
+		Miniservers: []loxone.Snapshot{{
+			ID: "ms-home", SiteID: "home", Name: "Kitchen", Status: loxone.StatusOnline,
+			LastSuccess: &lastSuccess, CPUWarnPercent: 90, TemperatureWarnC: 70,
+			Metrics: loxone.Metrics{CPUPercent: &cpu, HeapPercent: &heap},
+		}},
+	}
+	history := []loxone.HistoryPoint{{Time: lastSuccess, Reachable: true, CPUPercent: &cpu, HeapPercent: &heap}}
+	monitor := fakeLoxone{enabled: true, sites: []loxone.Site{site}, history: map[string][]loxone.HistoryPoint{"ms-home": history}}
+	v := New(Options{Loxone: monitor, Location: vienna})
+
+	res, body := get(t, v, "/loxone/home")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("dashboard status %d", res.StatusCode)
+	}
+	mustContain(t, body, "57%", "57 %")
+	if strings.Contains(body, "Temperature") {
+		t.Fatal("dashboard shows a temperature the Miniserver did not deliver")
+	}
+	if strings.Contains(body, "57.3") {
+		t.Fatal("memory value is not rounded")
 	}
 }
