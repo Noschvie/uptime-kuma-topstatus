@@ -75,7 +75,6 @@ Ist bei einem Standort kein Name gesetzt, gilt der Name des ersten Miniservers a
 | `identity` | `LoxAPP3.json` → `msInfo`, `/jdev/cfg/version` | Seriennummer, Typ (Gen 1/Gen 2/Go/Compact), Firmware, Projektname, Ort, Projektstand |
 | `metrics.cpuPercent` | `/jdev/sys/cpu` | |
 | `metrics.heapUsedKB`, `heapTotalKB` | `/jdev/sys/heap` | Auslastung in % daraus |
-| `metrics.temperatureC` | `/jdev/sys/temperature` | nicht jedes Modell liefert sie, dann „—“ |
 | `metrics.tasks` | `/jdev/sys/numtasks` | |
 | `metrics.busErrors` | `/jdev/bus/receiveerrors`, `/frameerrors`, `/overruns`, `/parityerrors` | Zähler; angezeigt wird der Zuwachs seit dem letzten Lauf |
 | `messages[]` | Message Center, `getEntries` | nur offene Einträge: Schwere, Titel, betroffenes Gerät, Raum, seit |
@@ -85,7 +84,7 @@ Wie beim pfSense-Monitoring gilt: Ein fehlender oder ungültiger Wert ist `null`
 
 ### 3.2 Verlauf im Speicher (24 h)
 
-- Je Miniserver ein Ringpuffer mit einem Punkt je Systemwert-Abfrage: Zeit, CPU %, Speicher %, Temperatur, Busfehler-Zuwachs, Antwortzeit, erreichbar ja/nein.
+- Je Miniserver ein Ringpuffer mit einem Punkt je Systemwert-Abfrage: Zeit, CPU %, Speicher %, Busfehler-Zuwachs, Antwortzeit, erreichbar ja/nein.
 - Bei 60 s Takt sind das 1440 Punkte je Miniserver. Mit sieben Werten zu je 8 Byte bleibt das unter 100 KB je Miniserver.
 - Punkte älter als 24 h fallen heraus. Fehlgeschlagene Abfragen ergeben einen Punkt mit `erreichbar = nein` und ohne Werte, damit die Lücke im Diagramm sichtbar ist.
 - Bei einem Neustart des Service ist der Verlauf leer. Das Dashboard zeigt dann „Verlauf seit <Startzeit>“.
@@ -98,7 +97,7 @@ Wie beim pfSense-Monitoring gilt: Ein fehlender oder ungültiger Wert ist `null`
 | Bereich | Endpunkt | Takt (Standard) |
 |---|---|---|
 | Erreichbarkeit, Antwortzeit | jede Abfrage | mit den Systemwerten |
-| Systemwerte | `/jdev/sys/cpu`, `/heap`, `/numtasks`, `/temperature` | 60 s |
+| Systemwerte | `/jdev/sys/cpu`, `/heap`, `/numtasks` | 60 s |
 | Busfehler | `/jdev/bus/receiveerrors`, `/frameerrors`, `/overruns`, `/parityerrors` | 60 s |
 | Firmware | `/jdev/cfg/version` | stündlich |
 | Projektstand | `/jdev/sps/LoxAPPversion3` | 5 min |
@@ -120,11 +119,11 @@ Wie beim pfSense-Monitoring gilt: Ein fehlender oder ungültiger Wert ist `null`
 | Zustand | Bedingung |
 |---|---|
 | **Fehler** | seit mehr als `offlineAfterMinutes` (Standard 15) keine erfolgreiche Abfrage, Anmeldung abgelehnt, oder offene Meldung mit Schwere ≥ 3 |
-| **Warnung** | letzte Abfrage fehlgeschlagen (aber noch innerhalb der 15 min), offene Meldung mit Schwere 2, CPU oder Temperatur über Grenzwert, Busfehler gestiegen |
+| **Warnung** | letzte Abfrage fehlgeschlagen (aber noch innerhalb der 15 min), offene Meldung mit Schwere 2, CPU über Grenzwert, Busfehler gestiegen |
 | **Info** | nur offene Meldungen mit Schwere < 2 |
 | **OK** | alles andere |
 
-Die Schwere übernimmt die Zuordnung aus SmartFleet: ≥ 3 Fehler, 2 Warnung, sonst Info. Grenzwerte (`cpuWarnPercent` Standard 90, `temperatureWarnC` Standard 70) sind je Miniserver überschreibbar.
+Die Schwere übernimmt die Zuordnung aus SmartFleet: ≥ 3 Fehler, 2 Warnung, sonst Info. Der Grenzwert `cpuWarnPercent` (Standard 90) ist je Miniserver überschreibbar.
 
 ### 5.2 Zustand je Standort
 
@@ -161,22 +160,22 @@ Beide Ansichten folgen dem TasmoFleet-Stil des Viewers ([tasmofleet-reference.md
 ┌──────────────────────────────────────────────────────────────────────┐
 │ Miniserver Werkstatt                      ● Online · 38 ms · vor 35 s │
 │ Gen 2 · 504F94xxxxxx · Firmware 14.7.x · Projekt „Werkstatt“ (12.12.) │
-│ ┌────────┬──────────┬────────────┬────────────┬─────────┐            │
-│ │ CPU    │ Speicher │ Temperatur │ Busfehler  │ Tasks   │            │
-│ │ 23 %   │ 61 %     │ 48 °C      │ +0         │ 412     │            │
-│ └────────┴──────────┴────────────┴────────────┴─────────┘            │
+│ ┌────────┬──────────┬────────────┬─────────┐                         │
+│ │ CPU    │ Speicher │ Busfehler  │ Tasks   │                         │
+│ │ 23 %   │ 61 %     │ +0         │ 412     │                         │
+│ └────────┴──────────┴────────────┴─────────┘                         │
 │ Offene Meldungen                                                     │
 │ ⚠ Batterie schwach: Fensterkontakt Bad · Bad · seit 15.12. 08:10     │
 │ Verlauf 24 h                                                         │
-│ CPU ▁▂▁▁▃▂▁▁   Speicher ▅▅▅▆▅▅   Temperatur ▃▃▄▄▃▃   Antwort ▁▁█▁▁   │
+│ CPU ▁▂▁▁▃▂▁▁   Speicher ▅▅▅▆▅▅   Antwort ▁▁█▁▁                      │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-- Je Miniserver ein Panel: Kopfzeile mit Name, Zustand, Antwortzeit und letztem Kontakt; darunter die Identität; dann fünf Kennzahlen als Kacheln; darunter die offenen Meldungen, schwerste zuerst; zuletzt der Verlauf.
-- **Verlauf 24 h:** je Kennzahl ein kleines Liniendiagramm (CPU, Speicher, Temperatur, Antwortzeit) als inline SVG, vom Server gerendert, ohne Chart-Bibliothek. Ausfälle erscheinen als rot markierte Lücke. Grenzwerte als gestrichelte Linie. Beim Antippen zeigt ein Tooltip Zeit und Wert.
+- Je Miniserver ein Panel: Kopfzeile mit Name, Zustand, Antwortzeit und letztem Kontakt; darunter die Identität; dann vier Kennzahlen als Kacheln; darunter die offenen Meldungen, schwerste zuerst; zuletzt der Verlauf.
+- **Verlauf 24 h:** je Kennzahl ein kleines Liniendiagramm (CPU, Speicher, Antwortzeit) als inline SVG, vom Server gerendert, ohne Chart-Bibliothek. Ausfälle erscheinen als rot markierte Lücke. Grenzwerte als gestrichelte Linie. Beim Antippen zeigt ein Tooltip Zeit und Wert.
 - Eine Kennzahl über ihrem Grenzwert bekommt die Farbe `--warn`.
 - Bei einem Fehler: Hinweis (`.notice bad`) mit dem letzten Fehler; die Kennzahlen bleiben mit dem Zeitstempel des letzten Erfolgs sichtbar und sind als veraltet markiert.
-- Auf dem iPad hochkant stehen die Kacheln 3 + 2, auf dem Telefon untereinander.
+- Auf dem iPad hochkant stehen die Kacheln 2 + 2, auf dem Telefon untereinander.
 
 ### 6.3 Live-Updates
 
@@ -221,7 +220,7 @@ Wie bei den anderen Ansichten: Der Service sendet nach jeder Änderung `loxone_s
 | `LOXONE_CA_CERT_PATH` | CA für die Zertifikate der Miniserver | leer |
 | `LOXONE_TLS_INSECURE` | Zertifikatsprüfung für alle abschalten (nur ausdrücklich) | `false` |
 
-Optional je Miniserver: `name`, `enabled`, `timeoutMs`, `caCertPath`, `tlsInsecureSkipVerify`, `allowHttp`, `offlineAfterMinutes`, `cpuWarnPercent`, `temperatureWarnC`. IDs nur `[A-Za-z0-9_-]`, eindeutig. Ohne `LOXONE_CONFIG_FILE` ist das Monitoring aus, und der Menüpunkt erscheint nicht.
+Optional je Miniserver: `name`, `enabled`, `timeoutMs`, `caCertPath`, `tlsInsecureSkipVerify`, `allowHttp`, `offlineAfterMinutes`, `cpuWarnPercent`. IDs nur `[A-Za-z0-9_-]`, eindeutig. Ohne `LOXONE_CONFIG_FILE` ist das Monitoring aus, und der Menüpunkt erscheint nicht.
 
 ---
 
@@ -258,6 +257,6 @@ Wie bisher: PRs gegen `development`, lokal getestet, Merge durch Noschvie.
 ## 11. Offene Punkte
 
 - [ ] Test: reichen die Rechte eines normalen Benutzers für `/jdev/sys/*`, `LoxAPP3.json` und das Message Center?
-- [ ] Liefert `/jdev/sys/temperature` auf beiden Gen 2 einen Wert?
+- [x] Temperatur: Loxone bietet keinen Webservice dafür, die Miniserver liefern keinen Wert; sie wird nicht abgefragt und nicht angezeigt (Dezember 2026).
 - [ ] Zertifikat der Miniserver: Loxone-CA als PEM ablegen oder Prüfung ausdrücklich abschalten?
 - [ ] Antwortformat von `getEntries/2` an einem echten Miniserver aufnehmen und als Testdaten ablegen (anonymisiert)

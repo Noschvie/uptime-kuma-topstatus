@@ -6,7 +6,6 @@ package viewer
 import (
 	"fmt"
 	"math"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -251,20 +250,6 @@ func (v *Viewer) loxoneServer(snapshot loxone.Snapshot) loxoneServerView {
 	if v.o.Loxone != nil {
 		history, _ = v.o.Loxone.History(snapshot.ID)
 	}
-	// The Miniserver documents no temperature webservice; the tile and the
-	// chart are shown only once a temperature has been read.
-	hasTemperature := snapshot.Metrics.TemperatureC != nil
-	for _, point := range history {
-		if point.TemperatureC != nil {
-			hasTemperature = true
-			break
-		}
-	}
-	if hasTemperature {
-		temperature := loxoneMetricView{Label: "Temperature", Value: number(snapshot.Metrics.TemperatureC, " °C"),
-			Warning: snapshot.Metrics.TemperatureC != nil && *snapshot.Metrics.TemperatureC > snapshot.TemperatureWarnC}
-		result.Metrics = slices.Insert(result.Metrics, 2, temperature)
-	}
 	if result.Stale {
 		result.ErrorLabel = "Stale values"
 	}
@@ -292,13 +277,8 @@ func (v *Viewer) loxoneServer(snapshot loxone.Snapshot) loxoneServerView {
 	result.Charts = []loxoneChartView{
 		makeLoxoneChart("CPU", "%", 1, history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.CPUPercent }, 100, &snapshot.CPUWarnPercent),
 		makeLoxoneChart("Memory", "%", 0, history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.HeapPercent }, 100, nil),
+		makeLoxoneChart("Response time", "ms", 1, history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.ResponseTimeMs }, 1000, nil),
 	}
-	if hasTemperature {
-		result.Charts = append(result.Charts,
-			makeLoxoneChart("Temperature", "°C", 1, history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.TemperatureC }, 100, &snapshot.TemperatureWarnC))
-	}
-	result.Charts = append(result.Charts,
-		makeLoxoneChart("Response time", "ms", 1, history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.ResponseTimeMs }, 1000, nil))
 	return result
 }
 

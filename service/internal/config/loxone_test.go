@@ -15,7 +15,7 @@ func TestLoxoneConfigFile(t *testing.T) {
 		"miniservers": [
 			{"id":"ms1","site":"home","baseUrl":"https://192.168.10.77","username":"reader","passwordEnv":"LOXONE_WOHNHAUS_PASSWORD"},
 			{"id":"ms2","site":"home","name":"Garage","baseUrl":"http://192.168.10.78","username":"reader","passwordEnv":"LOXONE_WERKSTATT_PASSWORD","allowHttp":true,"enabled":false,
-			 "timeoutMs":2500,"pollIntervalSeconds":30,"offlineAfterMinutes":10,"cpuWarnPercent":80,"temperatureWarnC":65}
+			 "timeoutMs":2500,"pollIntervalSeconds":30,"offlineAfterMinutes":10,"cpuWarnPercent":80}
 		]
 	}`)
 	cfg, err := load(t, map[string]string{
@@ -34,13 +34,13 @@ func TestLoxoneConfigFile(t *testing.T) {
 			ID: "ms1", Site: "home", BaseURL: "https://192.168.10.77", Username: "reader",
 			Password: "home-secret", Enabled: true, Timeout: 4 * time.Second, PollInterval: time.Minute,
 			CACertPath: "/certs/loxone.pem", InsecureSkipVerify: true,
-			OfflineAfter: 15 * time.Minute, CPUWarnPercent: 90, TemperatureWarnC: 70,
+			OfflineAfter: 15 * time.Minute, CPUWarnPercent: 90,
 		},
 		{
 			ID: "ms2", Site: "home", Name: "Garage", BaseURL: "http://192.168.10.78", Username: "reader",
 			Password: "work-secret", Enabled: false, Timeout: 2500 * time.Millisecond, PollInterval: 30 * time.Second,
 			CACertPath: "/certs/loxone.pem", InsecureSkipVerify: true, AllowHTTP: true,
-			OfflineAfter: 10 * time.Minute, CPUWarnPercent: 80, TemperatureWarnC: 65,
+			OfflineAfter: 10 * time.Minute, CPUWarnPercent: 80,
 		},
 	}
 	if len(cfg.Loxone.Miniservers) != len(want) {

@@ -31,7 +31,6 @@ const (
 	cpuPath         = "/jdev/sys/cpu"
 	heapPath        = "/jdev/sys/heap"
 	tasksPath       = "/jdev/sys/numtasks"
-	temperaturePath = "/jdev/sys/temperature"
 	firmwarePath    = "/jdev/cfg/version"
 	projectPath     = "/jdev/sps/LoxAPPversion3"
 	identityPath    = "/data/LoxAPP3.json"
@@ -86,7 +85,6 @@ func NewCollector(cfg config.LoxoneMiniserver, logger *logging.Logger) (*Collect
 		snapshot: Snapshot{
 			ID: cfg.ID, SiteID: cfg.Site, Name: cfg.Name, Status: StatusUnreachable,
 			Severity: SeverityWarning, Messages: []Message{}, CPUWarnPercent: cfg.CPUWarnPercent,
-			TemperatureWarnC: cfg.TemperatureWarnC,
 		},
 	}
 	if !cfg.Enabled {
@@ -221,7 +219,7 @@ func (c *Collector) Poll(ctx context.Context) Snapshot {
 	defer c.pollMu.Unlock()
 
 	now := c.now()
-	paths := []string{cpuPath, heapPath, tasksPath, temperaturePath}
+	paths := []string{cpuPath, heapPath, tasksPath}
 	paths = append(paths, busPaths...)
 	results := c.fetchPaths(ctx, paths, now)
 	cpu, cpuErr := numericEndpoint(results[cpuPath])
@@ -260,9 +258,6 @@ func (c *Collector) Poll(ctx context.Context) Snapshot {
 	}
 	if value, err := numericResult(results[tasksPath]); err == nil {
 		metrics.Tasks = value
-	}
-	if value, err := numericResult(results[temperaturePath]); err == nil {
-		metrics.TemperatureC = value
 	}
 	var totalDelta int64
 	deltaKnown := true
@@ -305,7 +300,7 @@ func (c *Collector) Poll(ctx context.Context) Snapshot {
 	c.store(snapshot, HistoryPoint{
 		Time: now.UTC().Format(time.RFC3339Nano), Reachable: true,
 		CPUPercent: metrics.CPUPercent, HeapPercent: metrics.HeapPercent,
-		TemperatureC: metrics.TemperatureC, BusErrorsDelta: metrics.BusErrorsDelta,
+		BusErrorsDelta: metrics.BusErrorsDelta,
 		ResponseTimeMs: snapshot.ResponseTimeMs,
 	})
 	return c.Snapshot()
@@ -669,7 +664,6 @@ func (c *Collector) severity(snapshot Snapshot) string {
 	}
 	if maxSeverity == 2 ||
 		snapshot.Metrics.CPUPercent != nil && *snapshot.Metrics.CPUPercent > c.cfg.CPUWarnPercent ||
-		snapshot.Metrics.TemperatureC != nil && *snapshot.Metrics.TemperatureC > c.cfg.TemperatureWarnC ||
 		snapshot.Metrics.BusErrorsDelta != nil && *snapshot.Metrics.BusErrorsDelta > 0 ||
 		snapshot.LastError != nil {
 		return SeverityWarning

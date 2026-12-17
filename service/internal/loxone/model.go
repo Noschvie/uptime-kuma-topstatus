@@ -33,7 +33,6 @@ type Snapshot struct {
 	LastError          *string   `json:"lastError"`
 	ResponseTimeMs     *float64  `json:"responseTimeMs"`
 	CPUWarnPercent     float64   `json:"cpuWarnPercent"`
-	TemperatureWarnC   float64   `json:"temperatureWarnC"`
 	Identity           Identity  `json:"identity"`
 	Metrics            Metrics   `json:"metrics"`
 	Messages           []Message `json:"messages"`
@@ -56,7 +55,6 @@ type Metrics struct {
 	HeapUsedKB     *float64 `json:"heapUsedKB"`
 	HeapTotalKB    *float64 `json:"heapTotalKB"`
 	HeapPercent    *float64 `json:"heapPercent"`
-	TemperatureC   *float64 `json:"temperatureC"`
 	Tasks          *float64 `json:"tasks"`
 	BusErrorsDelta *int64   `json:"busErrorsDelta"`
 }
@@ -74,7 +72,6 @@ type HistoryPoint struct {
 	Reachable      bool     `json:"reachable"`
 	CPUPercent     *float64 `json:"cpuPercent"`
 	HeapPercent    *float64 `json:"heapPercent"`
-	TemperatureC   *float64 `json:"temperatureC"`
 	BusErrorsDelta *int64   `json:"busErrorsDelta"`
 	ResponseTimeMs *float64 `json:"responseTimeMs"`
 }

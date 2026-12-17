@@ -4,8 +4,8 @@ Das optionale Loxone-Monitoring fragt Loxone Miniserver im LAN über ihre HTTP(S
 
 ## Funktionsumfang
 
-- Je Miniserver jede Minute: CPU, Heap, Temperatur, Tasks und die Busfehler-Zähler (`/jdev/sys/*`, `/jdev/bus/*`). Erreichbar gilt ein Miniserver, wenn die CPU-Abfrage gelingt.
-- Die Temperatur (`/jdev/sys/temperature`) ist kein dokumentierter Webservice von Loxone; die Miniserver liefern sie in der Regel nicht. Kachel und Verlauf „Temperature“ erscheinen deshalb erst, wenn ein Wert gelesen wurde. Der Speicher wird ganzzahlig in Prozent angezeigt.
+- Je Miniserver jede Minute: CPU, Heap, Tasks und die Busfehler-Zähler (`/jdev/sys/*`, `/jdev/bus/*`). Erreichbar gilt ein Miniserver, wenn die CPU-Abfrage gelingt.
+- Eine Temperatur wird nicht abgefragt: Loxone bietet dafür keinen Webservice, die Miniserver liefern keinen Wert. Der Speicher wird ganzzahlig in Prozent angezeigt.
 - Stündlich die Firmware (`/jdev/cfg/version`), alle 5 Minuten der Projektstand (`/jdev/sps/LoxAPPversion3`). `LoxAPP3.json` wird nur beim Start und bei neuem Projektstand gelesen; behalten werden Name, Seriennummer, Typ, Projekt, Ort, Raumnamen und die UUID des Message Centers.
 - Alle 5 Minuten die offenen Einträge des Message Centers (`getEntries/2`); erledigte (`isHistoric`) fallen weg.
 - Antwortet ein Endpunkt mit 400 oder 404, wird er 24 Stunden nicht mehr abgefragt (außer CPU).
@@ -17,7 +17,7 @@ Das optionale Loxone-Monitoring fragt Loxone Miniserver im LAN über ihre HTTP(S
 | Zustand | Miniserver |
 |---|---|
 | Fehler | seit mehr als `offlineAfterMinutes` (Standard 15) keine erfolgreiche Abfrage (seit dem Start, falls es noch keine gab), Anmeldung abgelehnt (HTTP 401/403) oder offene Meldung mit Schwere ≥ 3 |
-| Warnung | letzte Abfrage fehlgeschlagen, Meldung mit Schwere 2, CPU über `cpuWarnPercent` (90), Temperatur über `temperatureWarnC` (70), Busfehler gestiegen, oder ein Teil der Werte nicht lesbar |
+| Warnung | letzte Abfrage fehlgeschlagen, Meldung mit Schwere 2, CPU über `cpuWarnPercent` (90), Busfehler gestiegen, oder ein Teil der Werte nicht lesbar |
 | Info | nur offene Meldungen mit Schwere < 2 |
 | OK | sonst |
 
@@ -53,7 +53,7 @@ Ein Standort hat den schlechtesten Zustand seiner Miniserver und mindestens Warn
 }
 ```
 
-Optional je Miniserver: `name`, `enabled`, `pollIntervalSeconds` (60), `timeoutMs`, `caCertPath`, `tlsInsecureSkipVerify`, `allowHttp`, `offlineAfterMinutes`, `cpuWarnPercent`, `temperatureWarnC`.
+Optional je Miniserver: `name`, `enabled`, `pollIntervalSeconds` (60), `timeoutMs`, `caCertPath`, `tlsInsecureSkipVerify`, `allowHttp`, `offlineAfterMinutes`, `cpuWarnPercent`. Ein `temperatureWarnC` aus älteren Konfigurationen wird ignoriert.
 
 | Variable | Beschreibung | Standard |
 |---|---|---|
