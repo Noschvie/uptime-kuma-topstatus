@@ -32,9 +32,20 @@ func TestBuildSitesAggregatesStatusAndOldestFirmware(t *testing.T) {
 
 func TestIncompleteSiteIsWarningUntilMiniserverIsInError(t *testing.T) {
 	sites := buildSites([]siteConfig{{ID: "home"}}, []Snapshot{
-		{ID: "a", SiteID: "home", Status: StatusDisabled, Severity: SeverityInfo},
+		{ID: "a", SiteID: "home", Status: StatusOnline, Severity: SeverityOK},
+		{ID: "b", SiteID: "home", Status: StatusUnreachable, Severity: SeverityOK},
 	})
-	if len(sites) != 1 || sites[0].Severity != SeverityWarning {
-		t.Fatalf("site with an unavailable Miniserver should warn: %+v", sites)
+	if len(sites) != 1 || sites[0].Severity != SeverityWarning || sites[0].OnlineCount != 1 || sites[0].MiniserverCount != 2 {
+		t.Fatalf("site with an unreachable Miniserver should warn: %+v", sites)
+	}
+}
+
+func TestDisabledMiniserverDoesNotChangeSite(t *testing.T) {
+	sites := buildSites([]siteConfig{{ID: "home"}}, []Snapshot{
+		{ID: "a", SiteID: "home", Status: StatusOnline, Severity: SeverityOK},
+		{ID: "b", SiteID: "home", Status: StatusDisabled, Severity: SeverityInfo},
+	})
+	if len(sites) != 1 || sites[0].Severity != SeverityOK || sites[0].OnlineCount != 1 || sites[0].MiniserverCount != 1 {
+		t.Fatalf("disabled Miniserver changed the site: %+v", sites)
 	}
 }

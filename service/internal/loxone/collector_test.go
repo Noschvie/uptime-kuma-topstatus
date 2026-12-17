@@ -192,3 +192,40 @@ func TestUnsupportedEndpointsAreDisabledFor24Hours(t *testing.T) {
 			first, second, temperatureRequests.Load())
 	}
 }
+
+func TestSeverityBeforeFirstSuccess(t *testing.T) {
+	collector, _ := testCollector(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "down", http.StatusServiceUnavailable)
+	}))
+	start := time.Now()
+	collector.startedAt = start
+	collector.now = func() time.Time { return start.Add(30 * time.Second) }
+	if s := collector.Poll(context.Background()); s.Status != StatusUnreachable || s.Severity != SeverityWarning {
+		t.Fatalf("within OfflineAfter: %s/%s, want unreachable/warning", s.Status, s.Severity)
+	}
+	collector.now = func() time.Time { return start.Add(2 * time.Minute) }
+	if s := collector.Snapshot(); s.Severity != SeverityError {
+		t.Fatalf("after OfflineAfter: %s, want error", s.Severity)
+	}
+}
+
+func TestPollWithLoxoneResponseFormats(t *testing.T) {
+	collector, _ := testCollector(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case cpuPath:
+			fmt.Fprint(w, `{"LL":{"control":"dev/sys/cpu","value":"12%","Code":"200"}}`)
+		case heapPath:
+			fmt.Fprint(w, `{"LL":{"control":"dev/sys/heap","value":"37336kB","Code":"200"}}`)
+		case temperaturePath:
+			fmt.Fprint(w, `{"LL":{"control":"dev/sys/temperature","value":"","Code":"404"}}`)
+		default:
+			fmt.Fprint(w, `{"LL":{"value":"0","Code":"200"}}`)
+		}
+	}))
+	s := collector.Poll(context.Background())
+	if s.Status != StatusOnline || s.Metrics.CPUPercent == nil || *s.Metrics.CPUPercent != 12 ||
+		s.Metrics.HeapUsedKB == nil || *s.Metrics.HeapUsedKB != 37336 || s.Metrics.HeapPercent != nil ||
+		s.Metrics.TemperatureC != nil {
+		t.Fatalf("unexpected snapshot: %+v", s)
+	}
+}

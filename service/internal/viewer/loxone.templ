@@ -129,7 +129,7 @@ templ loxoneSiteSection(v loxoneDashboardView) {
 				<h1>
 					{ v.Site.Name }
 					if v.Site.Location != "—" {
-						<span> · { v.Site.Location }</span>
+						<span>· { v.Site.Location }</span>
 					}
 				</h1>
 				<p class="subtitle">{ v.Site.MiniserverCount } Miniserver · { v.Site.MessageCount } offene Meldungen</p>
@@ -218,7 +218,7 @@ templ loxoneServerPanel(server loxoneServerView) {
 						if len(chart.Dots) == 0 {
 							<p class="empty-hint">Keine Messwerte</p>
 						} else {
-							<svg viewBox="0 0 300 64" role="img" aria-label={ chart.Label+" Verlauf" }>
+							<svg viewBox="0 0 300 64" role="img" aria-label={ chart.Label + " Verlauf" }>
 								if chart.Threshold != "" {
 									<line x1="2" x2="298" y1={ chart.Threshold } y2={ chart.Threshold } class="chart-threshold"></line>
 								}

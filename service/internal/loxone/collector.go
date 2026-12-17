@@ -4,6 +4,7 @@
 package loxone
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -71,16 +72,20 @@ type Collector struct {
 	nextMessages      time.Time
 	projectVersion    string
 	messageCenterID   string
+	rooms             map[string]string
+	// startedAt is when the collector was created: until OfflineAfter has
+	// passed, a Miniserver that never answered is a warning, not an error.
+	startedAt time.Time
 }
 
 func NewCollector(cfg config.LoxoneMiniserver, logger *logging.Logger) (*Collector, error) {
 	c := &Collector{
-		cfg: cfg, logger: logger, now: time.Now,
+		cfg: cfg, logger: logger, now: time.Now, startedAt: time.Now(),
 		disabledEndpoints: make(map[string]time.Time),
 		busCounters:       make(map[string]int64),
 		snapshot: Snapshot{
 			ID: cfg.ID, SiteID: cfg.Site, Name: cfg.Name, Status: StatusUnreachable,
-			Severity: SeverityError, Messages: []Message{}, CPUWarnPercent: cfg.CPUWarnPercent,
+			Severity: SeverityWarning, Messages: []Message{}, CPUWarnPercent: cfg.CPUWarnPercent,
 			TemperatureWarnC: cfg.TemperatureWarnC,
 		},
 	}
@@ -113,6 +118,10 @@ func NewCollector(cfg config.LoxoneMiniserver, logger *logging.Logger) (*Collect
 	transport.Proxy = nil
 	transport.TLSClientConfig = tlsConfig
 	transport.DialContext = privateDialContext
+	// One keep-alive connection per Miniserver: the requests of a poll run
+	// one after the other and share the TLS session.
+	transport.MaxConnsPerHost = 1
+	transport.MaxIdleConnsPerHost = 1
 	c.client = &http.Client{
 		Transport:     transport,
 		Timeout:       cfg.Timeout,
@@ -219,7 +228,9 @@ func (c *Collector) Poll(ctx context.Context) Snapshot {
 	if cpuErr == nil && (cpu == nil || *cpu < 0 || *cpu > 100) {
 		cpuErr = errors.New("invalid Loxone CPU percentage")
 	}
-	heapUsed, heapTotal, heapErr := heapEndpoint(results[heapPath])
+	// The heap is shown when it can be read; its format is not documented,
+	// so it does not decide whether the Miniserver is reachable.
+	heapUsed, heapTotal, _ := heapEndpoint(results[heapPath])
 	unauthorized := false
 	for _, result := range results {
 		if result.status == http.StatusUnauthorized || result.status == http.StatusForbidden {
@@ -227,11 +238,8 @@ func (c *Collector) Poll(ctx context.Context) Snapshot {
 			break
 		}
 	}
-	if unauthorized || cpuErr != nil || heapErr != nil {
+	if unauthorized || cpuErr != nil {
 		err := cpuErr
-		if err == nil {
-			err = heapErr
-		}
 		if err == nil {
 			err = errors.New("required system values unavailable")
 		}
@@ -303,31 +311,26 @@ func (c *Collector) Poll(ctx context.Context) Snapshot {
 	return c.Snapshot()
 }
 
+// fetchPaths requests the paths one after the other over the keep-alive
+// connection; a Miniserver handles few parallel connections.
 func (c *Collector) fetchPaths(ctx context.Context, paths []string, now time.Time) map[string]endpointResult {
 	results := make(map[string]endpointResult, len(paths))
-	var mu sync.Mutex
-	var wg sync.WaitGroup
 	for _, path := range paths {
 		c.endpointMu.Lock()
-		if until, disabled := c.disabledEndpoints[path]; disabled && now.Before(until) {
+		until, disabled := c.disabledEndpoints[path]
+		c.endpointMu.Unlock()
+		if disabled && now.Before(until) {
 			results[path] = endpointResult{
 				err:    &apiError{status: http.StatusNotFound, err: errors.New("endpoint temporarily disabled after HTTP 400/404")},
 				status: http.StatusNotFound,
 			}
-			c.endpointMu.Unlock()
 			continue
 		}
-		c.endpointMu.Unlock()
-		wg.Add(1)
-		go func(path string) {
-			defer wg.Done()
-			result := c.requestValue(ctx, path)
-			mu.Lock()
-			results[path] = result
-			mu.Unlock()
-		}(path)
+		results[path] = c.requestValue(ctx, path)
+		if ctx.Err() != nil {
+			break
+		}
 	}
-	wg.Wait()
 	return results
 }
 
@@ -338,7 +341,7 @@ func (c *Collector) requestValue(ctx context.Context, path string) endpointResul
 		return result
 	}
 	var decoded any
-	decoder := json.NewDecoder(strings.NewReader(string(body)))
+	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
 	if err := decoder.Decode(&decoded); err != nil {
 		result.err = fmt.Errorf("invalid Loxone response")
@@ -426,15 +429,18 @@ func heapEndpoint(result endpointResult) (*float64, *float64, error) {
 		return nil, nil, result.err
 	}
 	used, total := normalizeHeap(result.value)
-	if used == nil || total == nil || *used < 0 || *total <= 0 || *used > *total {
-		return used, total, fmt.Errorf("invalid Loxone heap value")
+	if used == nil || *used < 0 {
+		return nil, nil, fmt.Errorf("invalid Loxone heap value")
+	}
+	if total != nil && (*total <= 0 || *used > *total) {
+		return used, nil, nil
 	}
 	return used, total, nil
 }
 
 func optionalFailure(results map[string]endpointResult, paths []string) string {
 	for _, path := range paths {
-		if path == cpuPath || path == heapPath {
+		if path == cpuPath {
 			continue
 		}
 		if err := results[path].err; err != nil {
@@ -528,18 +534,16 @@ func (c *Collector) refreshSlowData(ctx context.Context, now time.Time, snapshot
 		if c.messageCenterID != "" {
 			result := c.requestValue(ctx, "/jdev/sps/io/"+url.PathEscape(c.messageCenterID)+"/getEntries/2")
 			if result.err != nil {
-				c.nextMessages = now.Add(5 * time.Minute)
 				if unsupportedEndpoint(result.err) {
-					c.nextMessages = now.Add(24 * time.Hour)
+					// requestValue disabled the endpoint for 24 h
 					snapshot.Messages = []Message{}
 					snapshot.HasMessageCenter = false
 				} else if firstErr == nil {
 					firstErr = fmt.Errorf("Message Center unavailable")
 				}
 			} else {
-				messages, err := normalizeMessages(result.value)
+				messages, err := normalizeMessages(result.value, c.rooms)
 				if err != nil {
-					c.nextMessages = now.Add(5 * time.Minute)
 					if firstErr == nil {
 						firstErr = fmt.Errorf("invalid Message Center response")
 					}
@@ -552,9 +556,6 @@ func (c *Collector) refreshSlowData(ctx context.Context, now time.Time, snapshot
 		} else {
 			snapshot.Messages = []Message{}
 			snapshot.HasMessageCenter = false
-			if snapshot.MessageCenterKnown {
-				snapshot.HasMessageCenter = false
-			}
 		}
 		c.nextMessages = now.Add(5 * time.Minute)
 	}
@@ -566,10 +567,12 @@ func (c *Collector) refreshIdentity(ctx context.Context, snapshot *Snapshot) err
 	if err != nil {
 		return fmt.Errorf("LoxAPP3.json unavailable: %w", err)
 	}
-	identity, messageCenterID, err := decodeIdentity(strings.NewReader(string(body)))
+	info, err := decodeStructure(bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("invalid LoxAPP3.json")
 	}
+	identity, messageCenterID := info.Identity, info.MessageCenterID
+	c.rooms = info.Rooms
 	identity.Firmware = snapshot.Identity.Firmware
 	identity.ProjectVersion = snapshot.Identity.ProjectVersion
 	snapshot.Identity = identity
@@ -632,6 +635,7 @@ func (c *Collector) appendHistoryLocked(point HistoryPoint, now time.Time) {
 	}
 }
 
+// severity is the traffic light of a Miniserver (design, chapter 5.1).
 func (c *Collector) severity(snapshot Snapshot) string {
 	if snapshot.Status == StatusDisabled {
 		return SeverityInfo
@@ -640,35 +644,37 @@ func (c *Collector) severity(snapshot Snapshot) string {
 		return SeverityError
 	}
 	now := c.now()
-	if snapshot.LastSuccess == nil {
-		if snapshot.Status == StatusUnreachable {
-			return SeverityError
+	// No successful poll for longer than OfflineAfter is an error; since the
+	// start counts when there was none yet.
+	lastContact := c.startedAt
+	if snapshot.LastSuccess != nil {
+		if timestamp, err := time.Parse(time.RFC3339Nano, *snapshot.LastSuccess); err == nil {
+			lastContact = timestamp
 		}
-	} else if timestamp, err := time.Parse(time.RFC3339Nano, *snapshot.LastSuccess); err != nil || now.Sub(timestamp) > c.cfg.OfflineAfter {
+	}
+	if now.Sub(lastContact) > c.cfg.OfflineAfter {
 		return SeverityError
 	}
-	if snapshot.Status == StatusUnreachable {
+	if snapshot.Status != StatusOnline {
 		return SeverityWarning
 	}
-	info := false
+	maxSeverity := -1
 	for _, message := range snapshot.Messages {
-		if message.Severity >= 3 {
-			return SeverityError
-		}
-		if message.Severity == 2 {
-			info = false
-			return SeverityWarning
-		} else if message.Severity < 2 {
-			info = true
+		if message.Severity > maxSeverity {
+			maxSeverity = message.Severity
 		}
 	}
-	if snapshot.Metrics.CPUPercent != nil && *snapshot.Metrics.CPUPercent > c.cfg.CPUWarnPercent ||
+	if maxSeverity >= 3 {
+		return SeverityError
+	}
+	if maxSeverity == 2 ||
+		snapshot.Metrics.CPUPercent != nil && *snapshot.Metrics.CPUPercent > c.cfg.CPUWarnPercent ||
 		snapshot.Metrics.TemperatureC != nil && *snapshot.Metrics.TemperatureC > c.cfg.TemperatureWarnC ||
 		snapshot.Metrics.BusErrorsDelta != nil && *snapshot.Metrics.BusErrorsDelta > 0 ||
 		snapshot.LastError != nil {
 		return SeverityWarning
 	}
-	if info {
+	if maxSeverity >= 0 {
 		return SeverityInfo
 	}
 	return SeverityOK

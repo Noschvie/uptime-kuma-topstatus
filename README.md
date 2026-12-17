@@ -11,6 +11,7 @@ The service replaced the former Node.js implementation (Express, Socket.IO, Reac
 - 🔄 Publishes the counts to MQTT (MQTT 5), with Last Will (`Online` / `Offline`, retained)
 - 🌐 Web dashboard rendered by the service (templ + htmx) in the look of the TasmoFleet design system, live updates via WebSocket, light / dark / auto theme, sized for the iPad
 - 🛡️ Optional pfSense monitoring of several firewalls, including package updates ([pfSense monitoring](docs/PFSENSE-MONITOR.md))
+- 🏠 Optional read-only monitoring of Loxone Miniservers per site, with a 24-hour history ([Loxone monitoring](docs/LOXONE-MONITOR.md))
 - 🔌 List of the Tasmota devices that report to the same broker (name, version, host name, IP address, uptime)
 - 🐳 One static binary in a distroless image (amd64, arm64), non-root, healthcheck without curl
 - 📝 Structured logging (JSON or text), optional rotating log file
@@ -53,6 +54,7 @@ The settings are read from the environment or a `.env` file; see [`.env.example`
 | `LOG_FORMAT` / `LOG_LEVEL` | `json` or `text` / `debug`, `info`, `warn`, `error` | | `json` / `info` |
 | `TZ` | Time zone of the times shown in the dashboard | | UTC |
 | `PFSENSE_CONFIG_FILE` | pfSense instances, see [pfSense monitoring](docs/PFSENSE-MONITOR.md) | | – |
+| `LOXONE_CONFIG_FILE` | Loxone sites and Miniservers, see [Loxone monitoring](docs/LOXONE-MONITOR.md) | | – |
 | `TASMOTA_TELEPERIOD` | Seconds a Tasmota device stays listed after its last `STATE` message | | `600` |
 
 All variables, including the pfSense and log file settings: [service/README.md](service/README.md#configuration).
@@ -117,11 +119,13 @@ mqtt:
 |---|---|
 | `/` | Uptime Kuma dashboard |
 | `/pfsense` | pfSense dashboard |
+| `/loxone`, `/loxone/{site}` | Loxone site overview and dashboard per site (only when Miniservers are configured) |
 | `/tasmota` | Tasmota devices (sortable table, the IP address links to the web UI of the device) |
 | `GET /api/health` | 200 when started and connected to MQTT, else 503 |
 | `GET /api/metrics`, `GET /api/metrics/history` | last result, last 100 results |
 | `GET /api/mqtt/status` | MQTT connection state |
 | `GET /api/pfsense/devices` | state of every pfSense instance |
+| `GET /api/loxone/sites`, `GET /api/loxone/miniservers/{id}/history` | Loxone sites with their Miniservers, 24-hour history of one Miniserver |
 | `GET /api/tasmota/devices` | Tasmota devices seen within the teleperiod |
 | `GET /ws` | WebSocket with live events (replaces Socket.IO) |
 

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/noschvie/uptime-kuma-topstatus/internal/loxone"
 )
@@ -274,7 +275,7 @@ func (v *Viewer) loxoneServer(snapshot loxone.Snapshot) loxoneServerView {
 		}
 		result.Messages = append(result.Messages, loxoneMessageView{
 			SeverityClass: class, Title: message.Title, Device: deref(message.Device),
-			Room: deref(message.Room), Since: deref(message.Since),
+			Room: deref(message.Room), Since: v.localTime(deref(message.Since)),
 		})
 	}
 	history := []loxone.HistoryPoint{}
@@ -285,15 +286,15 @@ func (v *Viewer) loxoneServer(snapshot loxone.Snapshot) loxoneServerView {
 		result.HistorySince = v.formatTime(&history[0].Time, "")
 	}
 	result.Charts = []loxoneChartView{
-		makeLoxoneChart("CPU", "%", history, func(p loxone.HistoryPoint) *float64 { return p.CPUPercent }, 100, &snapshot.CPUWarnPercent),
-		makeLoxoneChart("Speicher", "%", history, func(p loxone.HistoryPoint) *float64 { return p.HeapPercent }, 100, nil),
-		makeLoxoneChart("Temperatur", "°C", history, func(p loxone.HistoryPoint) *float64 { return p.TemperatureC }, 100, &snapshot.TemperatureWarnC),
-		makeLoxoneChart("Antwortzeit", "ms", history, func(p loxone.HistoryPoint) *float64 { return p.ResponseTimeMs }, 1000, nil),
+		makeLoxoneChart("CPU", "%", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.CPUPercent }, 100, &snapshot.CPUWarnPercent),
+		makeLoxoneChart("Speicher", "%", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.HeapPercent }, 100, nil),
+		makeLoxoneChart("Temperatur", "°C", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.TemperatureC }, 100, &snapshot.TemperatureWarnC),
+		makeLoxoneChart("Antwortzeit", "ms", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.ResponseTimeMs }, 1000, nil),
 	}
 	return result
 }
 
-func makeLoxoneChart(label, unit string, history []loxone.HistoryPoint, value func(loxone.HistoryPoint) *float64, ceiling float64, threshold *float64) loxoneChartView {
+func makeLoxoneChart(label, unit string, history []loxone.HistoryPoint, when func(string) string, value func(loxone.HistoryPoint) *float64, ceiling float64, threshold *float64) loxoneChartView {
 	chart := loxoneChartView{Label: label, Unit: unit}
 	if len(history) == 0 {
 		return chart
@@ -344,14 +345,14 @@ func makeLoxoneChart(label, unit string, history []loxone.HistoryPoint, value fu
 			}
 			if !point.Reachable {
 				chart.Dots = append(chart.Dots, loxoneChartDot{
-					X: fmt.Sprintf("%.1f", x), Y: fmt.Sprintf("%.1f", height/2), Value: "Ausfall · " + point.Time, Class: "chart-error",
+					X: fmt.Sprintf("%.1f", x), Y: fmt.Sprintf("%.1f", height/2), Value: "Ausfall · " + when(point.Time), Class: "chart-error",
 				})
 			}
 			continue
 		}
 		y := float64(chartY(*values[i], maxValue))
 		current = append(current, fmt.Sprintf("%.1f,%.1f", x, y))
-		tooltip := point.Time + " · " + strconv.FormatFloat(*values[i], 'f', 1, 64) + " " + unit
+		tooltip := when(point.Time) + " · " + strconv.FormatFloat(*values[i], 'f', 1, 64) + " " + unit
 		chart.Dots = append(chart.Dots, loxoneChartDot{
 			X: fmt.Sprintf("%.1f", x), Y: fmt.Sprintf("%.1f", y), Value: tooltip, Class: "chart-dot",
 		})
@@ -360,6 +361,18 @@ func makeLoxoneChart(label, unit string, history []loxone.HistoryPoint, value fu
 		chart.Segments = append(chart.Segments, strings.Join(current, " "))
 	}
 	return chart
+}
+
+// localTime shows an RFC 3339 time in the time zone of the viewer; a value
+// in another format is shown as it is.
+func (v *Viewer) localTime(ts string) string {
+	if ts == "" {
+		return ""
+	}
+	if _, err := time.Parse(time.RFC3339Nano, ts); err != nil {
+		return ts
+	}
+	return v.formatTime(&ts, "")
 }
 
 func chartY(value, maxValue float64) int {

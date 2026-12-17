@@ -116,6 +116,12 @@ func buildSites(configs []siteConfig, snapshots []Snapshot) []Site {
 		var oldestFirmware string
 		var lastContact time.Time
 		for _, ms := range miniservers {
+			// A disabled Miniserver is switched off on purpose: it neither
+			// counts nor changes the state of the site.
+			if ms.Status == StatusDisabled {
+				site.MiniserverCount--
+				continue
+			}
 			if ms.Status == StatusOnline {
 				site.OnlineCount++
 			}
