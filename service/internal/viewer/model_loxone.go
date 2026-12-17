@@ -114,8 +114,8 @@ func (v *Viewer) loxoneOverview(query map[string][]string) loxoneView {
 		Sort:      queryValue(query, "sort", "status"),
 		Direction: queryValue(query, "dir", "desc"),
 		Counts: []loxoneCount{
-			{Severity: loxone.SeverityError, Label: "Fehler"},
-			{Severity: loxone.SeverityWarning, Label: "Warnung"},
+			{Severity: loxone.SeverityError, Label: "Error"},
+			{Severity: loxone.SeverityWarning, Label: "Warning"},
 			{Severity: loxone.SeverityInfo, Label: "Info"},
 			{Severity: loxone.SeverityOK, Label: "OK"},
 		},
@@ -188,7 +188,7 @@ func (v *Viewer) loxoneSiteView(site loxone.Site) loxoneSiteView {
 		MiniserverCount: fmt.Sprintf("%d/%d", site.OnlineCount, site.MiniserverCount),
 		MessageCount:    site.MessageCount, OnlineCount: site.OnlineCount, TotalCount: site.MiniserverCount,
 		Firmware:    valueOrDash(firmware),
-		LastContact: v.formatTime(site.LastContact, "Noch kein Kontakt"), ContactSort: deref(site.LastContact),
+		LastContact: v.formatTime(site.LastContact, "No contact yet"), ContactSort: deref(site.LastContact),
 	}
 }
 
@@ -234,31 +234,31 @@ func (v *Viewer) loxoneDashboard(siteID string) loxoneDashboardView {
 func (v *Viewer) loxoneServer(snapshot loxone.Snapshot) loxoneServerView {
 	result := loxoneServerView{
 		Name: snapshot.Name, Status: snapshot.Status, StatusLabel: loxoneStatusLabel(snapshot.Status),
-		Severity: snapshot.Severity, LastSuccess: v.formatTime(snapshot.LastSuccess, "Noch kein erfolgreicher Kontakt"),
+		Severity: snapshot.Severity, LastSuccess: v.formatTime(snapshot.LastSuccess, "No successful poll yet"),
 		ResponseTime: number(snapshot.ResponseTimeMs, " ms"), LastError: deref(snapshot.LastError),
 		Stale:            snapshot.LastSuccess != nil && snapshot.Status != loxone.StatusOnline,
-		ErrorLabel:       "Letzter Fehler",
+		ErrorLabel:       "Last error",
 		HasMessageCenter: snapshot.HasMessageCenter, MessageCenterKnown: snapshot.MessageCenterKnown,
 		Identity: []metricView{
-			{"Typ", deref(snapshot.Identity.Model)},
-			{"Seriennummer", deref(snapshot.Identity.SerialNumber)},
+			{"Model", deref(snapshot.Identity.Model)},
+			{"Serial number", deref(snapshot.Identity.SerialNumber)},
 			{"Firmware", deref(snapshot.Identity.Firmware)},
-			{"Projekt", deref(snapshot.Identity.ProjectName)},
-			{"Projektstand", deref(snapshot.Identity.ProjectVersion)},
+			{"Project", deref(snapshot.Identity.ProjectName)},
+			{"Project version", deref(snapshot.Identity.ProjectVersion)},
 		},
 		Metrics: []loxoneMetricView{
 			{Label: "CPU", Value: number(snapshot.Metrics.CPUPercent, "%"),
 				Warning: snapshot.Metrics.CPUPercent != nil && *snapshot.Metrics.CPUPercent > snapshot.CPUWarnPercent},
-			{Label: "Speicher", Value: number(snapshot.Metrics.HeapPercent, "%")},
-			{Label: "Temperatur", Value: number(snapshot.Metrics.TemperatureC, " °C"),
+			{Label: "Memory", Value: number(snapshot.Metrics.HeapPercent, "%")},
+			{Label: "Temperature", Value: number(snapshot.Metrics.TemperatureC, " °C"),
 				Warning: snapshot.Metrics.TemperatureC != nil && *snapshot.Metrics.TemperatureC > snapshot.TemperatureWarnC},
-			{Label: "Busfehler", Value: busErrorValue(snapshot.Metrics.BusErrorsDelta),
+			{Label: "Bus errors", Value: busErrorValue(snapshot.Metrics.BusErrorsDelta),
 				Warning: snapshot.Metrics.BusErrorsDelta != nil && *snapshot.Metrics.BusErrorsDelta > 0},
 			{Label: "Tasks", Value: number(snapshot.Metrics.Tasks, "")},
 		},
 	}
 	if result.Stale {
-		result.ErrorLabel = "Veraltete Werte"
+		result.ErrorLabel = "Stale values"
 	}
 	if result.Name == "" {
 		result.Name = deref(snapshot.Identity.ProjectName)
@@ -287,9 +287,9 @@ func (v *Viewer) loxoneServer(snapshot loxone.Snapshot) loxoneServerView {
 	}
 	result.Charts = []loxoneChartView{
 		makeLoxoneChart("CPU", "%", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.CPUPercent }, 100, &snapshot.CPUWarnPercent),
-		makeLoxoneChart("Speicher", "%", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.HeapPercent }, 100, nil),
-		makeLoxoneChart("Temperatur", "°C", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.TemperatureC }, 100, &snapshot.TemperatureWarnC),
-		makeLoxoneChart("Antwortzeit", "ms", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.ResponseTimeMs }, 1000, nil),
+		makeLoxoneChart("Memory", "%", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.HeapPercent }, 100, nil),
+		makeLoxoneChart("Temperature", "°C", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.TemperatureC }, 100, &snapshot.TemperatureWarnC),
+		makeLoxoneChart("Response time", "ms", history, v.localTime, func(p loxone.HistoryPoint) *float64 { return p.ResponseTimeMs }, 1000, nil),
 	}
 	return result
 }
@@ -345,7 +345,7 @@ func makeLoxoneChart(label, unit string, history []loxone.HistoryPoint, when fun
 			}
 			if !point.Reachable {
 				chart.Dots = append(chart.Dots, loxoneChartDot{
-					X: fmt.Sprintf("%.1f", x), Y: fmt.Sprintf("%.1f", height/2), Value: "Ausfall · " + when(point.Time), Class: "chart-error",
+					X: fmt.Sprintf("%.1f", x), Y: fmt.Sprintf("%.1f", height/2), Value: "Outage · " + when(point.Time), Class: "chart-error",
 				})
 			}
 			continue
@@ -410,9 +410,9 @@ func busErrorValue(value *int64) string {
 func severityLabel(severity string) string {
 	switch severity {
 	case loxone.SeverityError:
-		return "Fehler"
+		return "Error"
 	case loxone.SeverityWarning:
-		return "Warnung"
+		return "Warning"
 	case loxone.SeverityInfo:
 		return "Info"
 	default:
@@ -440,10 +440,10 @@ func loxoneStatusLabel(status string) string {
 	case loxone.StatusOnline:
 		return "Online"
 	case loxone.StatusUnauthorized:
-		return "Anmeldung abgelehnt"
+		return "Sign-in rejected"
 	case loxone.StatusDisabled:
-		return "Deaktiviert"
+		return "Disabled"
 	default:
-		return "Nicht erreichbar"
+		return "Unreachable"
 	}
 }

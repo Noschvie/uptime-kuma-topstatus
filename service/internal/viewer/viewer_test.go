@@ -326,7 +326,7 @@ func TestLoxonePagesAndLiveFragments(t *testing.T) {
 		"<title>Loxone · Uptime Kuma Topstatus</title>",
 		`<a class="tb-group" href="/loxone" aria-current="page">Loxone</a>`,
 		`hx-trigger="tks:loxone_sites_update from:body"`,
-		"Standortübersicht", "Wohnhaus", "Wien", "1/1", "15.3.2",
+		"Site overview", "Wohnhaus", "Wien", "1/1", "15.3.2",
 		`href="/loxone?status=warning"`, `hx-get="/ui/loxone?status=warning"`,
 	)
 	if strings.Contains(body, "<script>alert(1)</script>") {
@@ -340,7 +340,7 @@ func TestLoxonePagesAndLiveFragments(t *testing.T) {
 	mustContain(t, body,
 		"<title>Loxone · Wohnhaus · Uptime Kuma Topstatus</title>", "Kitchen", "Gen 2", "504F94ABCDEF",
 		"CPU", "23.5%", "61%", "48 °C", "Batterie",
-		"Batterie schwach &lt;script&gt;alert(1)&lt;/script&gt;", "Fensterkontakt", "Verlauf 24 h",
+		"Batterie schwach &lt;script&gt;alert(1)&lt;/script&gt;", "Fensterkontakt", "History 24 h",
 		`class="chart-error"`, `hx-get="/ui/loxone/home"`,
 	)
 	if strings.Contains(body, "<script>alert(1)</script>") {
@@ -361,7 +361,7 @@ func TestLoxonePagesAndLiveFragments(t *testing.T) {
 	if res.StatusCode != http.StatusOK || strings.Contains(body, "<html") {
 		t.Fatalf("dashboard fragment status=%d body=%s", res.StatusCode, body)
 	}
-	mustContain(t, body, `<section id="loxone-site"`, "Offene Meldungen")
+	mustContain(t, body, `<section id="loxone-site"`, "Open messages")
 	if res, _ := get(t, v, "/loxone/missing"); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("unknown site: %d", res.StatusCode)
 	}

@@ -25,15 +25,15 @@ templ loxoneSection(v loxoneView) {
 		<div class="page-heading">
 			<div>
 				<h1>Loxone</h1>
-				<p class="subtitle">Standortübersicht · nur lesender Zugriff</p>
+				<p class="subtitle">Site overview · read-only access</p>
 			</div>
 		</div>
 		if !v.Available {
-			<p class="notice bad" role="status">Loxone-Monitor ist nicht verfügbar.</p>
+			<p class="notice bad" role="status">The Loxone monitor is not available.</p>
 		} else if !v.Enabled {
 			<p class="notice info">Loxone-Monitoring ist deaktiviert. Konfigurieren Sie config/loxone.json.</p>
 		} else {
-			<div class="loxone-counts" aria-label="Standorte nach Status">
+			<div class="loxone-counts" aria-label="Sites by state">
 				for _, count := range v.Counts {
 					@loxoneCountCard(count, v)
 				}
@@ -44,12 +44,12 @@ templ loxoneSection(v loxoneView) {
 						<thead>
 							<tr>
 								@loxoneSortLink(v, "status", "Status")
-								@loxoneSortLink(v, "name", "Standort")
-								@loxoneSortLink(v, "location", "Ort")
+								@loxoneSortLink(v, "name", "Site")
+								@loxoneSortLink(v, "location", "Location")
 								@loxoneSortLink(v, "servers", "Miniserver")
-								@loxoneSortLink(v, "messages", "Meldungen")
+								@loxoneSortLink(v, "messages", "Messages")
 								@loxoneSortLink(v, "firmware", "Firmware")
-								@loxoneSortLink(v, "contact", "Letzter Kontakt")
+								@loxoneSortLink(v, "contact", "Last contact")
 							</tr>
 						</thead>
 						<tbody>
@@ -65,7 +65,7 @@ templ loxoneSection(v loxoneView) {
 								</tr>
 							}
 							if len(v.Sites) == 0 {
-								<tr><td colspan="7" class="empty-hint">Keine Standorte für diesen Status.</td></tr>
+								<tr><td colspan="7" class="empty-hint">No sites in this state.</td></tr>
 							}
 						</tbody>
 					</table>
@@ -123,7 +123,7 @@ templ loxoneSiteSection(v loxoneDashboardView) {
 		hx-trigger="tks:loxone_sites_update from:body"
 		hx-swap="outerHTML"
 	>
-		<a class="loxone-back" href="/loxone">← Standorte</a>
+		<a class="loxone-back" href="/loxone">← Sites</a>
 		<div class="page-heading loxone-heading">
 			<div>
 				<h1>
@@ -132,14 +132,14 @@ templ loxoneSiteSection(v loxoneDashboardView) {
 						<span>· { v.Site.Location }</span>
 					}
 				</h1>
-				<p class="subtitle">{ v.Site.MiniserverCount } Miniserver · { v.Site.MessageCount } offene Meldungen</p>
+				<p class="subtitle">{ v.Site.MiniserverCount } Miniserver · { v.Site.MessageCount } open messages</p>
 			</div>
 			@statusPill(v.Site.Severity, v.Site.SeverityLabel)
 		</div>
 		if !v.Available {
-			<p class="notice bad">Loxone-Monitor ist nicht verfügbar.</p>
+			<p class="notice bad">The Loxone monitor is not available.</p>
 		} else if len(v.Servers) == 0 {
-			<p class="notice info">Für diesen Standort ist kein Miniserver konfiguriert.</p>
+			<p class="notice info">No Miniserver is configured for this site.</p>
 		}
 		<div class="device-list loxone-server-list">
 			for _, server := range v.Servers {
@@ -154,7 +154,7 @@ templ loxoneServerPanel(server loxoneServerView) {
 		<header class="device-header">
 			<div>
 				<h2>{ server.Name }</h2>
-				<p class="device-host">{ server.StatusLabel } · { server.ResponseTime } · zuletzt erfolgreich: { server.LastSuccess }</p>
+				<p class="device-host">{ server.StatusLabel } · { server.ResponseTime } · last success: { server.LastSuccess }</p>
 			</div>
 			@statusPill(server.Severity, severityLabel(server.Severity))
 		</header>
@@ -177,14 +177,14 @@ templ loxoneServerPanel(server loxoneServerView) {
 				</div>
 			}
 		</div>
-		<section class="loxone-messages" aria-label="Offene Meldungen">
-			<h3>Offene Meldungen</h3>
+		<section class="loxone-messages" aria-label="Open messages">
+			<h3>Open messages</h3>
 			if !server.MessageCenterKnown {
-				<p class="empty-hint">Message Center wird beim nächsten Abfragezyklus geprüft.</p>
+				<p class="empty-hint">The Message Center is checked with the next poll.</p>
 			} else if !server.HasMessageCenter {
-				<p class="empty-hint">Kein Message Center im Projekt gefunden.</p>
+				<p class="empty-hint">No Message Center found in the project.</p>
 			} else if len(server.Messages) == 0 {
-				<p class="empty-hint">Keine offenen Meldungen.</p>
+				<p class="empty-hint">No open messages.</p>
 			} else {
 				<ul>
 					for _, message := range server.Messages {
@@ -204,21 +204,21 @@ templ loxoneServerPanel(server loxoneServerView) {
 				</ul>
 			}
 		</section>
-		<section class="loxone-history" aria-label="Verlauf der letzten 24 Stunden">
-			<h3>Verlauf 24 h</h3>
+		<section class="loxone-history" aria-label="History of the last 24 hours">
+			<h3>History 24 h</h3>
 			if server.HistorySince != "" {
-				<p class="empty-hint">Verlauf seit { server.HistorySince }</p>
+				<p class="empty-hint">History since { server.HistorySince }</p>
 			} else {
-				<p class="empty-hint">Verlauf wird nach der ersten Abfrage aufgezeichnet.</p>
+				<p class="empty-hint">The history starts with the first poll.</p>
 			}
 			<div class="loxone-charts">
 				for _, chart := range server.Charts {
 					<div class="loxone-chart">
 						<strong>{ chart.Label }</strong>
 						if len(chart.Dots) == 0 {
-							<p class="empty-hint">Keine Messwerte</p>
+							<p class="empty-hint">No values</p>
 						} else {
-							<svg viewBox="0 0 300 64" role="img" aria-label={ chart.Label + " Verlauf" }>
+							<svg viewBox="0 0 300 64" role="img" aria-label={ chart.Label + " history" }>
 								if chart.Threshold != "" {
 									<line x1="2" x2="298" y1={ chart.Threshold } y2={ chart.Threshold } class="chart-threshold"></line>
 								}
