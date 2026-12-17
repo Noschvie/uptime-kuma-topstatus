@@ -1,0 +1,311 @@
+// SPDX-FileCopyrightText: 2026 Noschvie
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package viewer
+
+import (
+	"strconv"
+
+	"github.com/noschvie/uptime-kuma-topstatus/internal/loxone"
+)
+
+templ loxonePage(l layoutData, v loxoneView) {
+	@layout(l, "Loxone") {
+		@loxoneSection(v)
+	}
+}
+
+templ loxoneSection(v loxoneView) {
+	<section
+		id="loxone"
+		hx-get={ loxoneOverviewURL(v.Filter, v.Sort, v.Direction) }
+		hx-trigger="tks:loxone_sites_update from:body"
+		hx-swap="outerHTML"
+	>
+		<div class="page-heading">
+			<div>
+				<h1>Loxone</h1>
+				<p class="subtitle">Standortübersicht · nur lesender Zugriff</p>
+			</div>
+		</div>
+		if !v.Available {
+			<p class="notice bad" role="status">Loxone-Monitor ist nicht verfügbar.</p>
+		} else if !v.Enabled {
+			<p class="notice info">Loxone-Monitoring ist deaktiviert. Konfigurieren Sie config/loxone.json.</p>
+		} else {
+			<div class="loxone-counts" aria-label="Standorte nach Status">
+				for _, count := range v.Counts {
+					@loxoneCountCard(count, v)
+				}
+			</div>
+			<div class="table-panel">
+				<div class="table-scroll">
+					<table class="device-table loxone-table">
+						<thead>
+							<tr>
+								@loxoneSortLink(v, "status", "Status")
+								@loxoneSortLink(v, "name", "Standort")
+								@loxoneSortLink(v, "location", "Ort")
+								@loxoneSortLink(v, "servers", "Miniserver")
+								@loxoneSortLink(v, "messages", "Meldungen")
+								@loxoneSortLink(v, "firmware", "Firmware")
+								@loxoneSortLink(v, "contact", "Letzter Kontakt")
+							</tr>
+						</thead>
+						<tbody>
+							for _, site := range v.Sites {
+								<tr>
+									<td>@statusPill(site.Severity, site.SeverityLabel)</td>
+									<td><a class="loxone-site-link" href={ templ.SafeURL("/loxone/" + site.ID) }>{ site.Name }</a></td>
+									<td>{ site.Location }</td>
+									<td class="numeric">{ site.MiniserverCount }</td>
+									<td class="numeric">{ strconv.Itoa(site.MessageCount) }</td>
+									<td>{ site.Firmware }</td>
+									<td class="time">{ site.LastContact }</td>
+								</tr>
+							}
+							if len(v.Sites) == 0 {
+								<tr><td colspan="7" class="empty-hint">Keine Standorte für diesen Status.</td></tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		}
+	</section>
+}
+
+templ loxoneCountCard(count loxoneCount, v loxoneView) {
+	<a
+		class={ "loxone-count-card", count.Severity, templ.KV("active", v.Filter == count.Severity) }
+		href={ templ.SafeURL(loxonePageURL(toggleLoxoneFilter(v.Filter, count.Severity), v.Sort, v.Direction)) }
+		hx-get={ loxoneOverviewURL(toggleLoxoneFilter(v.Filter, count.Severity), v.Sort, v.Direction) }
+		hx-push-url={ loxonePageURL(toggleLoxoneFilter(v.Filter, count.Severity), v.Sort, v.Direction) }
+		hx-target="#loxone"
+		hx-swap="outerHTML"
+	>
+		<span class="loxone-count-mark" aria-hidden="true">●</span>
+		<span>{ count.Label }</span>
+		<strong>{ strconv.Itoa(count.Value) }</strong>
+	</a>
+}
+
+templ loxoneSortLink(v loxoneView, field, label string) {
+	<th
+		class={ templ.KV("numeric", field == "servers" || field == "messages") }
+		aria-sort={ loxoneAriaSort(v, field) }
+	>
+		<a
+			href={ templ.SafeURL(loxoneSortPageURL(v, field)) }
+			hx-get={ loxoneSortURL(v, field) }
+			hx-push-url={ loxoneSortPageURL(v, field) }
+			hx-target="#loxone"
+			hx-swap="outerHTML"
+		>
+			{ label }
+			if v.Sort == field {
+				<span>{ loxoneSortArrow(v.Direction) }</span>
+			}
+		</a>
+	</th>
+}
+
+templ loxoneSitePage(l layoutData, v loxoneDashboardView) {
+	@layout(l, "Loxone · "+v.Site.Name) {
+		@loxoneSiteSection(v)
+	}
+}
+
+templ loxoneSiteSection(v loxoneDashboardView) {
+	<section
+		id="loxone-site"
+		hx-get={ templ.SafeURL("/ui/loxone/" + v.Site.ID) }
+		hx-trigger="tks:loxone_sites_update from:body"
+		hx-swap="outerHTML"
+	>
+		<a class="loxone-back" href="/loxone">← Standorte</a>
+		<div class="page-heading loxone-heading">
+			<div>
+				<h1>
+					{ v.Site.Name }
+					if v.Site.Location != "—" {
+						<span> · { v.Site.Location }</span>
+					}
+				</h1>
+				<p class="subtitle">{ v.Site.MiniserverCount } Miniserver · { v.Site.MessageCount } offene Meldungen</p>
+			</div>
+			@statusPill(v.Site.Severity, v.Site.SeverityLabel)
+		</div>
+		if !v.Available {
+			<p class="notice bad">Loxone-Monitor ist nicht verfügbar.</p>
+		} else if len(v.Servers) == 0 {
+			<p class="notice info">Für diesen Standort ist kein Miniserver konfiguriert.</p>
+		}
+		<div class="device-list loxone-server-list">
+			for _, server := range v.Servers {
+				@loxoneServerPanel(server)
+			}
+		</div>
+	</section>
+}
+
+templ loxoneServerPanel(server loxoneServerView) {
+	<article class="panel loxone-server">
+		<header class="device-header">
+			<div>
+				<h2>{ server.Name }</h2>
+				<p class="device-host">{ server.StatusLabel } · { server.ResponseTime } · zuletzt erfolgreich: { server.LastSuccess }</p>
+			</div>
+			@statusPill(server.Severity, severityLabel(server.Severity))
+		</header>
+		if server.LastError != "" {
+			<p class={ "notice", templ.KV("bad", server.Status == loxone.StatusUnauthorized || server.Severity == loxone.SeverityError), templ.KV("warn", server.Status != loxone.StatusUnauthorized && server.Severity != loxone.SeverityError) }>
+				<strong>{ server.ErrorLabel }</strong>
+				{ server.LastError }
+			</p>
+		}
+		<div class="loxone-identity">
+			for _, identity := range server.Identity {
+				<div><span>{ identity.Label }</span><strong>{ valueOrDash(identity.Value) }</strong></div>
+			}
+		</div>
+		<div class="loxone-metrics">
+			for _, metric := range server.Metrics {
+				<div class={ "loxone-metric", templ.KV("warn", metric.Warning) }>
+					<span>{ metric.Label }</span>
+					<strong>{ metric.Value }</strong>
+				</div>
+			}
+		</div>
+		<section class="loxone-messages" aria-label="Offene Meldungen">
+			<h3>Offene Meldungen</h3>
+			if !server.MessageCenterKnown {
+				<p class="empty-hint">Message Center wird beim nächsten Abfragezyklus geprüft.</p>
+			} else if !server.HasMessageCenter {
+				<p class="empty-hint">Kein Message Center im Projekt gefunden.</p>
+			} else if len(server.Messages) == 0 {
+				<p class="empty-hint">Keine offenen Meldungen.</p>
+			} else {
+				<ul>
+					for _, message := range server.Messages {
+						<li class={ message.SeverityClass }>
+							<strong>{ message.Title }</strong>
+							if message.Device != "" {
+								<span>{ message.Device }</span>
+							}
+							if message.Room != "" {
+								<span>{ message.Room }</span>
+							}
+							if message.Since != "" {
+								<time>{ message.Since }</time>
+							}
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		<section class="loxone-history" aria-label="Verlauf der letzten 24 Stunden">
+			<h3>Verlauf 24 h</h3>
+			if server.HistorySince != "" {
+				<p class="empty-hint">Verlauf seit { server.HistorySince }</p>
+			} else {
+				<p class="empty-hint">Verlauf wird nach der ersten Abfrage aufgezeichnet.</p>
+			}
+			<div class="loxone-charts">
+				for _, chart := range server.Charts {
+					<div class="loxone-chart">
+						<strong>{ chart.Label }</strong>
+						if len(chart.Dots) == 0 {
+							<p class="empty-hint">Keine Messwerte</p>
+						} else {
+							<svg viewBox="0 0 300 64" role="img" aria-label={ chart.Label+" Verlauf" }>
+								if chart.Threshold != "" {
+									<line x1="2" x2="298" y1={ chart.Threshold } y2={ chart.Threshold } class="chart-threshold"></line>
+								}
+								for _, segment := range chart.Segments {
+									<polyline points={ segment } class="chart-line"></polyline>
+								}
+								for _, dot := range chart.Dots {
+									<circle cx={ dot.X } cy={ dot.Y } r="2.5" class={ dot.Class }>
+										<title>{ dot.Value }</title>
+									</circle>
+								}
+							</svg>
+						}
+					</div>
+				}
+			</div>
+		</section>
+	</article>
+}
+
+func loxoneOverviewURL(filter, sort, direction string) string {
+	return "/ui/loxone" + loxoneQuery(filter, sort, direction)
+}
+
+func loxonePageURL(filter, sort, direction string) string {
+	return "/loxone" + loxoneQuery(filter, sort, direction)
+}
+
+func loxoneQuery(filter, sort, direction string) string {
+	query := ""
+	if filter != "" {
+		query = "?status=" + filter
+	}
+	if sort != "" && (sort != "status" || direction != "desc") {
+		if query == "" {
+			query = "?"
+		} else {
+			query += "&"
+		}
+		query += "sort=" + sort + "&dir=" + direction
+	}
+	return query
+}
+
+func loxoneSortURL(v loxoneView, field string) string {
+	sort, direction := nextLoxoneSort(v, field)
+	return loxoneOverviewURL(v.Filter, sort, direction)
+}
+
+func loxoneSortPageURL(v loxoneView, field string) string {
+	sort, direction := nextLoxoneSort(v, field)
+	return loxonePageURL(v.Filter, sort, direction)
+}
+
+func nextLoxoneSort(v loxoneView, field string) (string, string) {
+	if v.Sort == field {
+		if v.Direction == "asc" {
+			return field, "desc"
+		}
+		return field, "asc"
+	}
+	if field == "status" {
+		return field, "desc"
+	}
+	return field, "asc"
+}
+
+func loxoneAriaSort(v loxoneView, field string) string {
+	if v.Sort != field {
+		return "none"
+	}
+	if v.Direction == "asc" {
+		return "ascending"
+	}
+	return "descending"
+}
+
+func loxoneSortArrow(direction string) string {
+	if direction == "asc" {
+		return "↑"
+	}
+	return "↓"
+}
+
+func toggleLoxoneFilter(current, selected string) string {
+	if current == selected {
+		return ""
+	}
+	return selected
+}

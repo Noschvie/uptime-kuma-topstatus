@@ -30,6 +30,7 @@ type Config struct {
 	UptimeKuma UptimeKumaConfig
 	Tasmota    TasmotaConfig
 	Pfsense    PfsenseConfig
+	Loxone     LoxoneConfig
 	WAN        WANConfig
 }
 
@@ -188,6 +189,12 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	cfg.Pfsense = pfsense
+
+	loxone, err := loadLoxone(v)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Loxone = loxone
 
 	if id := cfg.WAN.PfsenseInstance; cfg.WAN.Enabled && id != "" {
 		found := false

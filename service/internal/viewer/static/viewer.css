@@ -622,6 +622,79 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 .wan-ip { margin-bottom: 12px; font-family: var(--font-mono), monospace; font-size: var(--fs-word); font-weight: 500; }
 .metric strong.wan-value { font-size: var(--fs-base); }
 
+/* Loxone sites and Miniserver dashboards */
+.loxone-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.loxone-count-card {
+    display: flex;
+    min-height: 60px;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--muted);
+    box-shadow: var(--shadow);
+    font-size: var(--fs-ui);
+    font-weight: 500;
+}
+.loxone-count-card strong { margin-left: auto; font-size: var(--fs-word); font-variant-numeric: tabular-nums; }
+.loxone-count-mark { color: var(--state-mark); }
+.loxone-count-card.error { --state: var(--bad); --state-soft: var(--bad-soft); --state-mark: var(--bad-mark); }
+.loxone-count-card.warning { --state: var(--warn); --state-soft: var(--warn-soft); --state-mark: var(--warn-mark); }
+.loxone-count-card.info { --state: var(--info); --state-soft: var(--info-soft); --state-mark: var(--info-mark); }
+.loxone-count-card.ok { --state: var(--good); --state-soft: var(--good-soft); --state-mark: var(--good-mark); }
+.loxone-count-card.active { border-color: color-mix(in srgb, var(--state-mark) 45%, var(--line)); background: color-mix(in srgb, var(--state-soft) 55%, var(--surface)); color: var(--state); }
+.pill.error { background: var(--bad-soft); color: var(--bad); }
+.pill.error .dot { background: var(--bad-mark); }
+.pill.warning { background: var(--warn-soft); color: var(--warn); }
+.pill.warning .dot { background: var(--warn-mark); }
+.pill.info { background: var(--info-soft); color: var(--info); }
+.pill.info .dot { background: var(--info-mark); }
+.pill.ok { background: var(--good-soft); color: var(--good); }
+.pill.ok .dot { background: var(--good-mark); }
+.loxone-site-link { display: inline-block; font-weight: 600 !important; }
+.loxone-heading { align-items: center; }
+.loxone-back { display: inline-block; margin-bottom: 12px; color: var(--accent-fg); font-size: var(--fs-ui); font-weight: 500; }
+.loxone-server-list { grid-template-columns: 1fr; }
+.loxone-server h2 { margin: 0 0 2px; font-size: var(--fs-title-sm); font-weight: 600; }
+.loxone-identity { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin: 12px 0; }
+.loxone-identity > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 7px; background: var(--surface-soft); }
+.loxone-identity span, .loxone-metric span { color: var(--muted); font-size: var(--fs-small); }
+.loxone-identity strong { overflow-wrap: anywhere; font-size: var(--fs-meta); font-weight: 500; }
+.loxone-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.loxone-metric { display: flex; min-width: 0; flex-direction: column; gap: 3px; padding: 10px; border-radius: 8px; background: var(--surface-soft); }
+.loxone-metric strong { font-size: var(--fs-word); font-weight: 500; font-variant-numeric: tabular-nums; }
+.loxone-metric.warn { background: var(--warn-soft); color: var(--warn); }
+.loxone-messages, .loxone-history { padding-top: 12px; border-top: 1px solid var(--line); }
+.loxone-messages h3, .loxone-history h3 { margin-bottom: 6px; font-size: var(--fs-h2); font-weight: 600; }
+.loxone-messages ul { display: grid; gap: 5px; list-style: none; }
+.loxone-messages li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; padding: 8px 10px; border-radius: 7px; background: var(--surface-soft); font-size: var(--fs-meta); }
+.loxone-messages li.bad { background: var(--bad-soft); color: var(--bad); }
+.loxone-messages li.warn { background: var(--warn-soft); color: var(--warn); }
+.loxone-messages li.info { background: var(--accent-soft); color: var(--accent-fg); }
+.loxone-messages li strong { font-weight: 600; }
+.loxone-messages li time { margin-left: auto; font-variant-numeric: tabular-nums; }
+.loxone-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.loxone-chart { min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.loxone-chart > strong { font-size: var(--fs-small); font-weight: 500; }
+.loxone-chart svg { display: block; width: 100%; height: 64px; overflow: visible; }
+.chart-line { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.chart-dot { fill: var(--accent); }
+.chart-error { fill: var(--bad-mark); }
+.chart-threshold { stroke: var(--warn-mark); stroke-width: 1; stroke-dasharray: 4 3; }
+@media (max-width: 64rem) {
+    .loxone-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 44.99rem) {
+    .loxone-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .loxone-count-card { min-height: 52px; padding: 9px; gap: 6px; font-size: var(--fs-small); }
+    .loxone-table { min-width: 780px; }
+    .loxone-metrics { grid-template-columns: 1fr; }
+    .loxone-charts { grid-template-columns: 1fr; }
+    .loxone-heading { align-items: flex-start; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::after { animation: none !important; transition: none !important; }
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/noschvie/uptime-kuma-topstatus/internal/config"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/loxone"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
@@ -31,12 +32,20 @@ type Deps struct {
 	MQTT       MQTTStatus
 	UptimeKuma UptimeKumaResults
 	Pfsense    PfsenseDevices
+	Loxone     LoxoneSites
 	Tasmota    TasmotaDevices
 	WAN        WANMonitor
 	// WebSocket serves GET /ws (live events for the web GUI).
 	WebSocket http.Handler
 	// Viewer serves the web GUI on viewer.Routes.
 	Viewer http.Handler
+}
+
+// LoxoneSites is the read-only Loxone monitor interface used by the API.
+type LoxoneSites interface {
+	Enabled() bool
+	Sites() []loxone.Site
+	History(id string) ([]loxone.HistoryPoint, bool)
 }
 
 // PfsenseDevices is the part of the pfSense monitor the routes use.
@@ -164,6 +173,43 @@ func NewHandler(deps Deps) http.Handler {
 			"enabled":   deps.Pfsense.Enabled(),
 			"devices":   devices,
 			"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+		})
+	})
+
+	// GET /api/loxone/sites: credential-free site summaries and snapshots.
+	mux.HandleFunc("GET /api/loxone/sites", func(w http.ResponseWriter, r *http.Request) {
+		if deps.Loxone == nil {
+			writeJSON(w, logger, http.StatusServiceUnavailable, map[string]any{
+				"success": false, "error": "Loxone monitor not ready", "enabled": false, "sites": []loxone.Site{},
+			})
+			return
+		}
+		sites := deps.Loxone.Sites()
+		if sites == nil {
+			sites = []loxone.Site{}
+		}
+		writeJSON(w, logger, http.StatusOK, map[string]any{
+			"success": true, "enabled": deps.Loxone.Enabled(), "sites": sites,
+			"timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+		})
+	})
+
+	// GET /api/loxone/miniservers/{id}/history: one Miniserver's 24-hour ring buffer.
+	mux.HandleFunc("GET /api/loxone/miniservers/{id}/history", func(w http.ResponseWriter, r *http.Request) {
+		if deps.Loxone == nil {
+			writeJSON(w, logger, http.StatusServiceUnavailable, map[string]any{"success": false, "error": "Loxone monitor not ready"})
+			return
+		}
+		history, ok := deps.Loxone.History(r.PathValue("id"))
+		if !ok {
+			writeJSON(w, logger, http.StatusNotFound, map[string]any{"success": false, "error": "Miniserver not found"})
+			return
+		}
+		if history == nil {
+			history = []loxone.HistoryPoint{}
+		}
+		writeJSON(w, logger, http.StatusOK, map[string]any{
+			"success": true, "id": r.PathValue("id"), "history": history, "count": len(history),
 		})
 	})
 

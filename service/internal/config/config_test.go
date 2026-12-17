@@ -21,6 +21,8 @@ var allKeys = []string{
 	"PFSENSE_CONFIG_FILE", "PFSENSE_INSTANCES", "PFSENSE_ENABLED", "PFSENSE_NAME", "PFSENSE_BASE_URL",
 	"PFSENSE_API_KEY", "PFSENSE_POLL_INTERVAL_SECONDS", "PFSENSE_TIMEOUT_MS", "PFSENSE_CA_CERT_PATH",
 	"PFSENSE_TLS_INSECURE", "PFSENSE_MAIN_API_KEY",
+	"LOXONE_CONFIG_FILE", "LOXONE_TIMEOUT_MS", "LOXONE_CA_CERT_PATH", "LOXONE_TLS_INSECURE",
+	"LOXONE_WOHNHAUS_PASSWORD", "LOXONE_WERKSTATT_PASSWORD",
 	"DDNS_HOSTNAME", "WAN_PFSENSE_INSTANCE", "PFSENSE_WAN_INTERFACE", "WAN_MONITOR_INTERVAL",
 	"DDNS_SYNC_TIMEOUT", "WAN_PUBLIC_IP_URL", "DDNS_DNS_SERVER", "WAN_STATE_FILE", "WAN_HISTORY_MAX", "WAN_MQTT_TOPIC",
 }
@@ -75,6 +77,9 @@ func TestDefaults(t *testing.T) {
 	}
 	if len(cfg.Pfsense.Instances) != 0 {
 		t.Fatalf("pfSense must be off by default: %+v", cfg.Pfsense)
+	}
+	if len(cfg.Loxone.Sites) != 0 || len(cfg.Loxone.Miniservers) != 0 {
+		t.Fatalf("Loxone must be off by default: %+v", cfg.Loxone)
 	}
 }
 

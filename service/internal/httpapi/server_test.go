@@ -13,6 +13,7 @@ import (
 
 	"github.com/noschvie/uptime-kuma-topstatus/internal/health"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/logging"
+	"github.com/noschvie/uptime-kuma-topstatus/internal/loxone"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
@@ -56,6 +57,62 @@ func TestPfsenseDevices(t *testing.T) {
 	}
 	if _, err := time.Parse(time.RFC3339, body["timestamp"].(string)); err != nil {
 		t.Fatalf("timestamp: %v", err)
+	}
+}
+
+type fakeLoxone struct {
+	enabled bool
+	sites   []loxone.Site
+	history map[string][]loxone.HistoryPoint
+}
+
+func (f fakeLoxone) Enabled() bool        { return f.enabled }
+func (f fakeLoxone) Sites() []loxone.Site { return f.sites }
+func (f fakeLoxone) History(id string) ([]loxone.HistoryPoint, bool) {
+	history, ok := f.history[id]
+	return history, ok
+}
+
+func TestLoxoneAPI(t *testing.T) {
+	handler := NewHandler(Deps{Logger: testLogger(t), Checker: health.NewChecker("test")})
+	get := func(target string) (int, map[string]any) {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return rec.Code, body
+	}
+	if code, body := get("/api/loxone/sites"); code != http.StatusServiceUnavailable ||
+		body["enabled"] != false || body["error"] != "Loxone monitor not ready" {
+		t.Fatalf("without monitor: %d %v", code, body)
+	}
+
+	cpu := 12.5
+	snapshot := loxone.Snapshot{
+		ID: "ms-home", SiteID: "home", Name: "Kitchen", Status: loxone.StatusOnline,
+		Severity: loxone.SeverityOK, Metrics: loxone.Metrics{CPUPercent: &cpu},
+	}
+	point := loxone.HistoryPoint{Time: "2026-12-17T09:00:00Z", Reachable: true, CPUPercent: &cpu}
+	handler = NewHandler(Deps{
+		Logger: testLogger(t), Checker: health.NewChecker("test"),
+		Loxone: fakeLoxone{enabled: true, sites: []loxone.Site{{
+			ID: "home", Name: "Home", Severity: loxone.SeverityOK, MiniserverCount: 1, OnlineCount: 1,
+			Miniservers: []loxone.Snapshot{snapshot},
+		}}, history: map[string][]loxone.HistoryPoint{"ms-home": {point}}},
+	})
+	if code, body := get("/api/loxone/sites"); code != http.StatusOK ||
+		body["success"] != true || body["enabled"] != true || len(body["sites"].([]any)) != 1 {
+		t.Fatalf("sites response: %d %v", code, body)
+	}
+	if code, body := get("/api/loxone/miniservers/ms-home/history"); code != http.StatusOK ||
+		body["success"] != true || body["count"] != float64(1) {
+		t.Fatalf("history response: %d %v", code, body)
+	}
+	if code, body := get("/api/loxone/miniservers/missing/history"); code != http.StatusNotFound ||
+		body["error"] != "Miniserver not found" {
+		t.Fatalf("unknown history response: %d %v", code, body)
 	}
 }
 

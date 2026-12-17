@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/noschvie/uptime-kuma-topstatus/internal/loxone"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/mqtt"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/pfsense"
 	"github.com/noschvie/uptime-kuma-topstatus/internal/tasmota"
@@ -276,6 +277,104 @@ func TestPfsensePage(t *testing.T) {
 	}
 	if strings.Contains(body, "No package updates available.") {
 		t.Error("stale data reported as current")
+	}
+}
+
+type fakeLoxone struct {
+	enabled bool
+	sites   []loxone.Site
+	history map[string][]loxone.HistoryPoint
+}
+
+func (f fakeLoxone) Enabled() bool        { return f.enabled }
+func (f fakeLoxone) Sites() []loxone.Site { return f.sites }
+func (f fakeLoxone) History(id string) ([]loxone.HistoryPoint, bool) {
+	history, ok := f.history[id]
+	return history, ok
+}
+
+func TestLoxonePagesAndLiveFragments(t *testing.T) {
+	cpu, heap, temp, response := 23.5, 61.0, 48.0, 38.0
+	firmware, project, location, serial, model, name := "15.3.2", "2026-12-12", "Wien", "504F94ABCDEF", "Gen 2", "Kitchen"
+	lastSuccess := "2026-12-17T09:00:00Z"
+	site := loxone.Site{
+		ID: "home", Name: "Wohnhaus", Location: &location, Severity: loxone.SeverityWarning,
+		MiniserverCount: 1, OnlineCount: 1, MessageCount: 1, Firmware: &firmware, LastContact: &lastSuccess,
+		Miniservers: []loxone.Snapshot{{
+			ID: "ms-home", SiteID: "home", Name: "Kitchen", Status: loxone.StatusOnline,
+			Severity: loxone.SeverityWarning, LastSuccess: &lastSuccess, ResponseTimeMs: &response,
+			CPUWarnPercent: 90, TemperatureWarnC: 70,
+			Identity: loxone.Identity{MiniserverName: &name, SerialNumber: &serial, Model: &model,
+				Firmware: &firmware, ProjectName: ptr("Haus"), Location: &location, ProjectVersion: &project},
+			Metrics:          loxone.Metrics{CPUPercent: &cpu, HeapPercent: &heap, TemperatureC: &temp},
+			Messages:         []loxone.Message{{Severity: 3, Title: `Batterie schwach <script>alert(1)</script>`, Device: ptr("Fensterkontakt"), Room: &location}},
+			HasMessageCenter: true, MessageCenterKnown: true,
+		}},
+	}
+	history := []loxone.HistoryPoint{
+		{Time: "2026-12-17T08:59:00Z", Reachable: true, CPUPercent: &cpu, HeapPercent: &heap, TemperatureC: &temp, ResponseTimeMs: &response},
+		{Time: "2026-12-17T09:00:00Z", Reachable: false},
+	}
+	monitor := fakeLoxone{enabled: true, sites: []loxone.Site{site}, history: map[string][]loxone.HistoryPoint{"ms-home": history}}
+	v := New(Options{Loxone: monitor, Location: vienna})
+
+	res, body := get(t, v, "/loxone")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("overview status %d", res.StatusCode)
+	}
+	mustContain(t, body,
+		"<title>Loxone · Uptime Kuma Topstatus</title>",
+		`<a class="tb-group" href="/loxone" aria-current="page">Loxone</a>`,
+		`hx-trigger="tks:loxone_sites_update from:body"`,
+		"Standortübersicht", "Wohnhaus", "Wien", "1/1", "15.3.2",
+		`href="/loxone?status=warning"`, `hx-get="/ui/loxone?status=warning"`,
+	)
+	if strings.Contains(body, "<script>alert(1)</script>") {
+		t.Fatal("overview exposed a Message Center title")
+	}
+
+	res, body = get(t, v, "/loxone/home")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("dashboard status %d", res.StatusCode)
+	}
+	mustContain(t, body,
+		"<title>Loxone · Wohnhaus · Uptime Kuma Topstatus</title>", "Kitchen", "Gen 2", "504F94ABCDEF",
+		"CPU", "23.5%", "61%", "48 °C", "Batterie",
+		"Batterie schwach &lt;script&gt;alert(1)&lt;/script&gt;", "Fensterkontakt", "Verlauf 24 h",
+		`class="chart-error"`, `hx-get="/ui/loxone/home"`,
+	)
+	if strings.Contains(body, "<script>alert(1)</script>") {
+		t.Fatal("dashboard rendered unescaped Message Center content")
+	}
+
+	res, body = get(t, v, "/ui/loxone?status=warning")
+	if res.StatusCode != http.StatusOK || strings.Contains(body, "<html") {
+		t.Fatalf("overview fragment status=%d body=%s", res.StatusCode, body)
+	}
+	mustContain(t, body, `<section id="loxone"`, "Wohnhaus", `href="/loxone"`)
+	res, body = get(t, v, "/ui/loxone?sort=messages&dir=asc")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("sorted overview status=%d", res.StatusCode)
+	}
+	mustContain(t, body, `aria-sort="ascending"`, `href="/loxone?sort=messages&amp;dir=desc"`)
+	res, body = get(t, v, "/ui/loxone/home")
+	if res.StatusCode != http.StatusOK || strings.Contains(body, "<html") {
+		t.Fatalf("dashboard fragment status=%d body=%s", res.StatusCode, body)
+	}
+	mustContain(t, body, `<section id="loxone-site"`, "Offene Meldungen")
+	if res, _ := get(t, v, "/loxone/missing"); res.StatusCode != http.StatusNotFound {
+		t.Fatalf("unknown site: %d", res.StatusCode)
+	}
+}
+
+func TestLoxoneNavigationHiddenWithoutConfiguration(t *testing.T) {
+	_, body := get(t, New(Options{}), "/")
+	if strings.Contains(body, `href="/loxone"`) {
+		t.Fatal("Loxone navigation shown without configuration")
+	}
+	_, body = get(t, New(Options{Loxone: fakeLoxone{}}), "/")
+	if strings.Contains(body, `href="/loxone"`) {
+		t.Fatal("Loxone navigation shown without configured Miniservers")
 	}
 }
 
