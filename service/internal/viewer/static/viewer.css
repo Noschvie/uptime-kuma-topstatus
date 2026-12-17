@@ -689,7 +689,7 @@ dialog.drawer[open] { display: flex; flex-direction: column; }
 @media (max-width: 44.99rem) {
     .loxone-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .loxone-count-card { min-height: 52px; padding: 9px; gap: 6px; font-size: var(--fs-small); }
-    .loxone-table { min-width: 780px; }
+    .loxone-table { min-width: 680px; }
     .loxone-metrics { grid-template-columns: 1fr; }
     .loxone-charts { grid-template-columns: 1fr; }
     .loxone-heading { align-items: flex-start; }

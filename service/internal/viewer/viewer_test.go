@@ -326,11 +326,14 @@ func TestLoxonePagesAndLiveFragments(t *testing.T) {
 		"<title>Loxone · Uptime Kuma Topstatus</title>",
 		`<a class="tb-group" href="/loxone" aria-current="page">Loxone</a>`,
 		`hx-trigger="tks:loxone_sites_update from:body"`,
-		"Site overview", "Wohnhaus", "Wien", "1/1", "15.3.2",
+		"Site overview", "Wohnhaus", "Wien", "15.3.2",
 		`href="/loxone?status=warning"`, `hx-get="/ui/loxone?status=warning"`,
 	)
 	if strings.Contains(body, "<script>alert(1)</script>") {
 		t.Fatal("overview exposed a Message Center title")
+	}
+	if strings.Contains(body, "Miniserver") || strings.Contains(body, "sort=servers") {
+		t.Fatal("overview still shows the Miniserver column")
 	}
 
 	res, body = get(t, v, "/loxone/home")

@@ -39,8 +39,6 @@ type loxoneSiteView struct {
 	SeverityLabel   string
 	MiniserverCount string
 	MessageCount    int
-	OnlineCount     int
-	TotalCount      int
 	Firmware        string
 	LastContact     string
 	ContactSort     string
@@ -122,7 +120,7 @@ func (v *Viewer) loxoneOverview(query map[string][]string) loxoneView {
 		},
 	}
 	switch result.Sort {
-	case "status", "name", "location", "servers", "messages", "firmware", "contact":
+	case "status", "name", "location", "messages", "firmware", "contact":
 	default:
 		result.Sort = "status"
 	}
@@ -155,11 +153,6 @@ func (v *Viewer) loxoneOverview(query map[string][]string) loxoneView {
 			less = strings.ToLower(a.Name) < strings.ToLower(b.Name)
 		case "location":
 			less = strings.ToLower(a.Location) < strings.ToLower(b.Location)
-		case "servers":
-			less = a.OnlineCount < b.OnlineCount
-			if a.OnlineCount == b.OnlineCount {
-				less = a.TotalCount < b.TotalCount
-			}
 		case "messages":
 			less = a.MessageCount < b.MessageCount
 		case "firmware":
@@ -187,9 +180,9 @@ func (v *Viewer) loxoneSiteView(site loxone.Site) loxoneSiteView {
 		ID: site.ID, Name: site.Name, Location: valueOrDash(location),
 		Severity: site.Severity, SeverityLabel: severityLabel(site.Severity),
 		MiniserverCount: fmt.Sprintf("%d/%d", site.OnlineCount, site.MiniserverCount),
-		MessageCount:    site.MessageCount, OnlineCount: site.OnlineCount, TotalCount: site.MiniserverCount,
-		Firmware:    valueOrDash(firmware),
-		LastContact: v.formatTime(site.LastContact, "No contact yet"), ContactSort: deref(site.LastContact),
+		MessageCount:    site.MessageCount,
+		Firmware:        valueOrDash(firmware),
+		LastContact:     v.formatTime(site.LastContact, "No contact yet"), ContactSort: deref(site.LastContact),
 	}
 }
 
@@ -201,8 +194,6 @@ func (s loxoneSiteView) SortKey(sort string) string {
 		return strings.ToLower(s.Name)
 	case "location":
 		return strings.ToLower(s.Location)
-	case "servers":
-		return s.MiniserverCount
 	case "messages":
 		return strconv.Itoa(s.MessageCount)
 	case "firmware":
