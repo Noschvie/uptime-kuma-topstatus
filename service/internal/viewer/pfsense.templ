@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: 2026 Noschvie
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package viewer
+
+import "strconv"
+
+templ pfsensePage(l layoutData, v pfsenseView) {
+	@layout(l, "pfSense") {
+		@pfsenseSection(v)
+	}
+}
+
+// pfsenseSection is reloaded on every pfsense_devices_update event.
+templ pfsenseSection(v pfsenseView) {
+	<section
+		id="pfsense"
+		hx-get="/ui/pfsense"
+		hx-trigger="tks:pfsense_devices_update from:body"
+		hx-swap="outerHTML"
+	>
+		<div class="page-heading">
+			<div>
+				<h1>pfSense</h1>
+				<p class="subtitle">{ v.InstancesText() }</p>
+			</div>
+		</div>
+		if !v.Available {
+			<p class="notice bad" role="status">pfSense collector not available</p>
+		} else if !v.Enabled {
+			<p class="notice info">pfSense monitoring is disabled. Configure config/pfsense.json or the legacy single-instance settings.</p>
+		}
+		<div class="device-list">
+			for _, d := range v.Devices {
+				@deviceCard(d)
+			}
+		</div>
+	</section>
+}
+
+templ deviceCard(d deviceView) {
+	<article class="panel device">
+		<header class="device-header">
+			<div>
+				<h3>{ d.Name }</h3>
+				<p class="device-host">{ d.Hostname }</p>
+			</div>
+			@statusPill(d.Status, d.StatusLabel)
+		</header>
+		if d.LastError != "" {
+			<p class="notice bad">{ d.LastError }</p>
+		}
+		if len(d.Metrics) > 0 {
+			<div class="metrics">
+				for _, m := range d.Metrics {
+					<div class="metric">
+						<span>{ m.Label }</span>
+						<strong>{ m.Value }</strong>
+					</div>
+				}
+				<p class="system-info">{ d.SystemInfo }</p>
+			</div>
+		}
+		@packagesSection(d.Packages)
+		<footer class="device-footer">Last successful update: { d.LastSuccess }</footer>
+	</article>
+}
+
+templ packagesSection(p packagesView) {
+	<section class="packages" aria-label="Package updates">
+		<div class="packages-header">
+			<h4>Package updates</h4>
+			@statusPill(p.Status, p.StatusLabel)
+		</div>
+		if p.Error != "" {
+			<p class="notice bad">{ p.Error }</p>
+		}
+		if p.Disabled {
+			<p class="notice info">Package monitoring is disabled.</p>
+		}
+		if p.HasData {
+			if p.Stale {
+				<p class="notice warn">Showing results from the last successful check, not the current status.</p>
+			}
+			<div class="package-summary">
+				<div><span>Installed packages</span><strong>{ strconv.Itoa(p.Total) }</strong></div>
+				<div><span>Updates available</span><strong>{ strconv.Itoa(p.Available) }</strong></div>
+			</div>
+			if len(p.Updates) > 0 {
+				<ul class="package-list">
+					for _, pkg := range p.Updates {
+						<li>
+							<strong>{ pkg.Name }</strong>
+							<span>Installed: { pkg.Version } · Available: { availableVersion(pkg) }</span>
+						</li>
+					}
+				</ul>
+			} else if !p.Stale {
+				<p class="empty-hint">No package updates available.</p>
+			}
+		}
+		<p class="package-time">Last successful package check: { p.LastCheck }</p>
+	</section>
+}
+
+templ statusPill(status, label string) {
+	<span class={ "pill", status }>
+		<span class="dot" aria-hidden="true"></span>
+		{ label }
+	</span>
+}

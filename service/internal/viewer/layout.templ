@@ -1,0 +1,217 @@
+// SPDX-FileCopyrightText: 2026 Noschvie
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package viewer
+
+// layout is the app shell of the TasmoFleet design system, as in the Phylax
+// Syslog Viewer (github.com/Noschvie/phylax-syslog-service,
+// viewer/internal/web/layout.templ): a sticky header with the top bar
+// (brand, the four views, theme menu), the page in <main> and the status bar
+// fixed to the bottom with the live-update and MQTT state and the version.
+// Below 45rem a phone header with a navigation drawer replaces the top bar
+// when JavaScript runs; without it the views move into a row that scrolls
+// sideways.
+templ layout(l layoutData, title string) {
+	<!DOCTYPE html>
+	<html lang="en" data-theme="light">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+			<meta name="color-scheme" content="light dark"/>
+			<title>{ title } · Uptime Kuma Topstatus</title>
+			<link rel="preload" href={ l.asset("geist-latin.woff2") } as="font" type="font/woff2" crossorigin/>
+			<link rel="preload" href={ l.asset("geist-mono-latin.woff2") } as="font" type="font/woff2" crossorigin/>
+			@fontFaces(l)
+			<link rel="icon" type="image/x-icon" href={ l.asset("favicon.ico") }/>
+			<link rel="icon" type="image/png" sizes="32x32" href={ l.asset("favicon-32x32.png") }/>
+			<link rel="icon" type="image/png" sizes="16x16" href={ l.asset("favicon-16x16.png") }/>
+			<link rel="apple-touch-icon" sizes="180x180" href={ l.asset("apple-touch-icon.png") }/>
+			<link rel="manifest" href={ l.asset("site.webmanifest") }/>
+			<link rel="stylesheet" href={ l.asset("viewer.css") }/>
+			<!-- theme.js runs before the first paint, so a stored theme does not flicker -->
+			<script src={ l.asset("theme.js") }></script>
+			<script src={ l.asset("htmx.min.js") } defer></script>
+			<script src={ l.asset("viewer.js") } defer></script>
+		</head>
+		<body>
+			<a class="skip sr-only" href="#main">Skip to content</a>
+			<div class="app-shell">
+				<header class="top">
+					<div class="tb">
+						<div class="shell-in tb-in">
+							<span class="tb-brand">
+								<a class="brand" href="/" aria-label="Uptime Kuma Topstatus home">
+									<span class="brand-mark" aria-hidden="true">TS</span>
+									<span class="brand-name">Uptime Kuma Topstatus</span>
+								</a>
+							</span>
+							<nav class="tb-groups" aria-label="Views">
+								for _, item := range navItems {
+									if item.Key != "loxone" || l.ShowLoxone {
+										@navLink(item, l.Active == item.Key, "tb-group")
+									}
+								}
+							</nav>
+							<span class="tb-fill"></span>
+							@themeMenu()
+						</div>
+					</div>
+					@phoneHeader(l)
+				</header>
+				<main id="main" tabindex="-1" class="main-content">
+					<div class="page-body">
+						{ children... }
+					</div>
+				</main>
+				@statusBar(l)
+				@navDrawer(l)
+			</div>
+		</body>
+	</html>
+}
+
+// navItem is one view of the top bar.
+type navItem struct {
+	Key   string
+	Path  string
+	Label string
+}
+
+// navItems are the views of the top bar, in this order.
+var navItems = []navItem{
+	{Key: "uptime", Path: "/", Label: "Uptime Kuma"},
+	{Key: "pfsense", Path: "/pfsense", Label: "pfSense"},
+	{Key: "tasmota", Path: "/tasmota", Label: "Tasmota"},
+	{Key: "wan", Path: "/wan", Label: "WAN / DDNS"},
+	{Key: "loxone", Path: "/loxone", Label: "Loxone"},
+}
+
+// navLabel is the label of the active view, for the phone header.
+func navLabel(active string) string {
+	for _, item := range navItems {
+		if item.Key == active {
+			return item.Label
+		}
+	}
+	return "Uptime Kuma Topstatus"
+}
+
+templ navLink(item navItem, current bool, class string) {
+	if current {
+		<a class={ class } href={ templ.SafeURL(item.Path) } aria-current="page">{ item.Label }</a>
+	} else {
+		<a class={ class } href={ templ.SafeURL(item.Path) }>{ item.Label }</a>
+	}
+}
+
+// themeMenu is the menu at the right end of the top bar: a <details>
+// element, so it opens without JavaScript; viewer.js closes it on Escape and
+// on a click elsewhere. The project has no sign-in, so it holds the theme
+// only.
+templ themeMenu() {
+	<details class="usermenu" data-menu>
+		<summary class="um-btn um-plain">
+			<span>Theme</span>
+			<span class="um-caret" aria-hidden="true">▼</span>
+		</summary>
+		<div class="um-menu">
+			<div class="um-theme">
+				<span>Theme</span>
+				@themeSwitch()
+			</div>
+			<p class="um-note" data-theme-note>Auto follows your system</p>
+		</div>
+	</details>
+}
+
+// themeSwitch is the segmented Light / Dark / Auto control; viewer.js marks
+// the stored choice.
+templ themeSwitch() {
+	<div class="seg" role="group" aria-label="Theme">
+		<button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+		<button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+		<button type="button" data-theme-choice="auto" aria-pressed="true">Auto</button>
+	</div>
+}
+
+// phoneHeader is the header below 45rem when JavaScript runs: menu button
+// and the name of the view. The button opens the navigation drawer.
+templ phoneHeader(l layoutData) {
+	<div class="ph">
+		<button class="ph-btn ph-menu" type="button" data-dialog="nav-drawer" aria-label="Open navigation" aria-haspopup="dialog"><span class="burger" aria-hidden="true"><span></span><span></span><span></span></span></button>
+		<span class="ph-title">{ navLabel(l.Active) }</span>
+	</div>
+}
+
+// navDrawer is the phone navigation: a modal <dialog> with the brand, the
+// four views and the theme.
+templ navDrawer(l layoutData) {
+	<dialog id="nav-drawer" class="drawer" aria-label="Navigation">
+		<div class="dr">
+			<div class="dr-brand">
+				<span class="brand-mark" aria-hidden="true">TS</span>
+				<span>Topstatus</span>
+				<button class="dr-close" type="button" data-close aria-label="Close navigation">×</button>
+			</div>
+			<nav aria-label="Views">
+				for _, item := range navItems {
+					if item.Key != "loxone" || l.ShowLoxone {
+						@navLink(item, l.Active == item.Key, "dr-item")
+					}
+				}
+			</nav>
+			<div class="dr-foot">
+				<div class="dr-theme">
+					<span>Theme</span>
+					@themeSwitch()
+				</div>
+			</div>
+		</div>
+	</dialog>
+}
+
+// statusBar is fixed to the bottom of the window, as in TasmoFleet: the
+// state of the live updates (WebSocket, set by viewer.js), the MQTT
+// connection and the version.
+templ statusBar(l layoutData) {
+	<footer class="status-bar" aria-label="Status">
+		<div class="status-bar-segments">
+			<span id="ws-badge" class="status-segment" data-state="connecting" title="Live updates (WebSocket)">
+				<span class="status-indicator" aria-hidden="true"></span>
+				<strong>Live</strong>
+				<span class="status-detail">Connecting…</span>
+			</span>
+			@mqttBadge(l.MQTT)
+		</div>
+		<span class="status-version" title="Uptime Kuma Topstatus">{ l.Version }</span>
+	</footer>
+}
+
+// mqttBadge is the MQTT segment of the status bar; it is reloaded on every
+// mqtt_status event.
+templ mqttBadge(m mqttView) {
+	<span
+		id="mqtt-badge"
+		class={ "status-segment", templ.KV("on", m.Connected) }
+		title={ "MQTT: " + m.Status }
+		hx-get="/ui/mqtt"
+		hx-trigger="tks:mqtt_status from:body"
+		hx-swap="outerHTML"
+	>
+		<span class="status-indicator" aria-hidden="true"></span>
+		<strong>MQTT</strong>
+		if m.Connected {
+			<span class="status-detail">online</span>
+		} else {
+			<span class="status-detail">offline</span>
+		}
+	</span>
+}
+
+// fontFaces declares the fonts with the hashed URLs of l.asset, so they are
+// cached as immutable and preload and @font-face name the same URL. With
+// the plain URLs in viewer.css every navigation fetched the fonts again and
+// swapped them in after the first paint, which made the page flicker.
+templ fontFaces(l layoutData) {
+	@templ.Raw("<style>" + fontFaceCSS(l.asset) + "</style>")
+}

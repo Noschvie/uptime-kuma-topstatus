@@ -6,8 +6,9 @@ Das optionale pfSense-Monitoring ergänzt das Topstatus-Dashboard um Systemwerte
 
 - Das Backend fragt `GET /api/v2/status/system` über HTTPS ab.
 - Zusätzlich ermittelt `GET /api/v2/system/packages` installierte Packages und deren Update-Status. Beide Abrufe sind unabhängig; ein Package-Fehler verändert den Systemstatus nicht.
+- Die Oberfläche zeigt pro Firewall die Anzahl installierter Packages und verfügbarer Updates, betroffene Packages mit installierter und verfügbarer Version sowie den Zeitpunkt der letzten erfolgreichen Prüfung. Bei Fehlern werden vorhandene ältere Ergebnisse ausdrücklich gekennzeichnet.
 - Die Abfrage läuft standardmäßig alle 60 Sekunden mit einem Timeout von 5 Sekunden. Die nächste Abfrage startet erst nach Abschluss der vorherigen.
-- Das Frontend zeigt den API-Verbindungsstatus, Temperatur, CPU-, RAM-, Swap- und Disk-Auslastung, Load Average sowie CPU-Modell und -Anzahl. MBUF wird nicht in der Oberfläche angezeigt.
+- Die Oberfläche (`/pfsense`) zeigt den API-Verbindungsstatus, Temperatur, CPU- und RAM-Auslastung, Load Average sowie CPU-Modell und -Anzahl. Swap-, Disk- und MBUF-Auslastung liefert nur `GET /api/pfsense/devices`.
 - API-Fehler werden als `unavailable` angezeigt. Der letzte erfolgreiche Messwert und dessen Zeitstempel bleiben für die Diagnose erhalten.
 - Nicht verfügbare oder ungültige numerische Werte, einschließlich `null`, erscheinen als „—“ und werden nicht als 0 interpretiert.
 - Instanzen werden separat abgefragt. Ein Ausfall einer Firewall beeinflusst nicht den Status der anderen.
@@ -77,7 +78,7 @@ PFSENSE_CA_CERT_PATH=/app/certs/pfsense-ca.pem
 
 Änderungen an `config/pfsense.json` werden beim Start eingelesen. Nach Änderungen muss der Container neu gestartet werden, zum Beispiel mit `docker compose restart uptime-topstatus`. Die Datei gewinnt Vorrang, wenn gleichzeitig `PFSENSE_INSTANCES` gesetzt ist. Die älteren Variablen `PFSENSE_ENABLED`, `PFSENSE_NAME`, `PFSENSE_BASE_URL` und `PFSENSE_API_KEY` funktionieren weiterhin für eine einzelne Firewall, sofern weder `PFSENSE_CONFIG_FILE` noch `PFSENSE_INSTANCES` gesetzt ist.
 
-Lege echte Schlüssel nicht im Repository ab und beschränke die Berechtigungen der Schlüssel auf die lesenden GET-Endpunkte `/api/v2/status/system` und `/api/v2/system/packages`. HTTP wird nicht unterstützt. Für die Zertifikatsprüfung muss die jeweilige CA-PEM-Datei dem Container sicher bereitgestellt werden; ohne konfigurierte CA ist die Prüfung derzeit deaktiviert und das Backend protokolliert eine Warnung.
+Lege echte Schlüssel nicht im Repository ab und beschränke die Berechtigungen der Schlüssel auf die lesenden GET-Endpunkte `/api/v2/status/system` und `/api/v2/system/packages`. HTTP wird nicht unterstützt. Zertifikate werden gegen den System-Truststore oder gegen die konfigurierte CA-PEM-Datei (`caCertPath` bzw. `PFSENSE_CA_CERT_PATH`) geprüft, die dem Container sicher bereitgestellt werden muss. Für ein selbstsigniertes Zertifikat ohne CA kann die Prüfung nur ausdrücklich abgeschaltet werden: pro Instanz mit `"tlsInsecureSkipVerify": true` oder für alle Instanzen mit `PFSENSE_TLS_INSECURE=true`. Die frühere Node.js-Implementierung hatte die Prüfung ohne konfigurierte CA stillschweigend deaktiviert.
 
 ## API und Daten
 
@@ -137,7 +138,7 @@ Lege echte Schlüssel nicht im Repository ab und beschränke die Berechtigungen 
 }
 ```
 
-Das Backend sendet Updates zusätzlich über das Socket.IO-Event `pfsense_devices_update`. Der Schlüssel `lastSuccess` bezeichnet die letzte erfolgreiche Messung und ändert sich bei einem Fehler nicht; `status` wechselt dann auf `unavailable`.
+Der Service sendet Updates zusätzlich über den WebSocket `GET /ws` als Nachricht vom Typ `pfsense_devices_update`. Der Schlüssel `lastSuccess` bezeichnet die letzte erfolgreiche Messung und ändert sich bei einem Fehler nicht; `status` wechselt dann auf `unavailable`.
 
 `packageUpdates` hat einen eigenen Status und Zeitstempel. Bei einem Fehler bleiben `data` und `lastSuccess` der letzten erfolgreichen Package-Abfrage erhalten, während `status` auf `unavailable` wechselt und `lastError` den Fehler beschreibt. Vor der ersten erfolgreichen Abfrage ist `data` null. Verbraucher müssen daher den Package-Status prüfen und dürfen alte Daten nicht als aktuellen Status interpretieren. Die Liste der betroffenen Packages ergibt sich aus `data.packages` mit `update_available: true`.
 

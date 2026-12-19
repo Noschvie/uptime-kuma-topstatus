@@ -21,10 +21,12 @@ services:
 
 # docker inspect --format='{{json .State.Health}}' mqtt-publisher
 
-# sudo chown -R pi:pi ./volumes/topstatus/logs
+# sudo chown -R pi:pi ./volumes/topstatus/logs ./volumes/topstatus/data
 
+  # Go service; the published image can be used instead of building:
+  # image: ghcr.io/noschvie/uptime-kuma-topstatus:latest
   uptime-topstatus:
-    build: .
+    build: ./service
     container_name: uptime-topstatus
     restart: unless-stopped
     env_file: .env
@@ -33,15 +35,19 @@ services:
     stop_grace_period: 3s  # Reduziert von 10s auf 3s
     volumes:
       - ./volumes/topstatus/logs:/app/logs:rw
+      # WAN and DDNS monitoring history (owned by UID 1000)
+      - ./volumes/topstatus/data:/app/data:rw
       - ./config/pfsense.json:/app/config/pfsense.json:ro
+      - ./config/loxone.json:/app/config/loxone.json:ro
     logging:
       driver: "json-file"
       options:
         max-size: "10m"
         max-file: "3"
+    # No shell or curl in the image: the binary checks its own /api/health
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/api/health"]
+      test: ["CMD", "/uptime-kuma-topstatus", "healthcheck"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 40s
+      start_period: 10s
