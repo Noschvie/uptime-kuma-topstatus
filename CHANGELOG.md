@@ -8,6 +8,9 @@ contributors and users to follow meaningful changes over time.
 Unreleased
 ----------
 
+2026-12-18
+----------
+
 ### Added
 - **Loxone Miniserver monitoring** (#30, design in #29): read-only polling of the Miniserver web services in the LAN, configured in `config/loxone.json` (sites and Miniservers, passwords in `.env` via `passwordEnv`, HTTPS by default, `http://` only with `allowHttp`, private addresses only, CA file or explicit `tlsInsecureSkipVerify` / `LOXONE_TLS_INSECURE`). Every minute CPU, heap, tasks and bus error counters; firmware hourly; project version and the open Message Center entries every 5 minutes; `LoxAPP3.json` only at start and on a new project version. Endpoints answering 400/404 are skipped for 24 hours. Traffic light per Miniserver and per site (error, warning, info, OK) with configurable thresholds (`offlineAfterMinutes`, `cpuWarnPercent`); a 24-hour history in memory. `GET /api/loxone/sites`, `GET /api/loxone/miniservers/{id}/history` and the WebSocket event `loxone_sites_update`. See `docs/LOXONE-MONITOR.md`.
 - **Loxone views of the web GUI** (#30): `/loxone` shows the state cards per traffic light (a click filters) and a sortable table of the sites; `/loxone/{site}` shows one panel per Miniserver with identity, key figures, open messages and 24-hour charts (CPU, memory, response time, outages as gaps). The navigation entry appears only when Miniservers are configured; both views update live.
