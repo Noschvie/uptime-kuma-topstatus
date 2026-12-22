@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/a-h/templ v0.3.1118
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/eclipse/paho.golang v0.24.0
 	github.com/mochi-mqtt/server/v2 v2.7.9
 	golang.org/x/net v0.65.0
