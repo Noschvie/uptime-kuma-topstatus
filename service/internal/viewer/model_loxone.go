@@ -112,10 +112,10 @@ func (v *Viewer) loxoneOverview(query map[string][]string) loxoneView {
 		Sort:      queryValue(query, "sort", "status"),
 		Direction: queryValue(query, "dir", "desc"),
 		Counts: []loxoneCount{
+			{Severity: loxone.SeverityOK, Label: "OK"},
 			{Severity: loxone.SeverityError, Label: "Error"},
 			{Severity: loxone.SeverityWarning, Label: "Warning"},
 			{Severity: loxone.SeverityInfo, Label: "Info"},
-			{Severity: loxone.SeverityOK, Label: "OK"},
 		},
 	}
 	switch result.Sort {
