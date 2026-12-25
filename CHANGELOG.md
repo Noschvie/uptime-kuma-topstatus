@@ -8,6 +8,9 @@ contributors and users to follow meaningful changes over time.
 Unreleased
 ----------
 
+### Changed
+- **Loxone site overview**: the OK card is now the first one (OK, Error, Warning, Info), in line with the Uptime Kuma page, which starts with Up.
+
 2026-12-18
 ----------
 
